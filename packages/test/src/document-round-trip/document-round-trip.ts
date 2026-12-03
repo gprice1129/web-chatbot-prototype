@@ -6,15 +6,18 @@
 //      again answers the same document.
 //   2. The document's template is read by id, a section is written, and the
 //      document reads back as written.
-//   3. A write is refused when its revision is stale, its section or document
+//   3. One turn with Ally is answered and recorded on the chat, and the
+//      document then holds whatever Ally wrote during it.
+//   4. A write is refused when its revision is stale, its section or document
 //      is unknown, or its body or document id is malformed.
-//   4. A chat of another application, or an unknown chat, is refused on open.
+//   5. A chat of another application, or an unknown chat, is refused on open.
 //
 //   npm run document-round-trip -- [base-url]
 //
-// No check makes a model call. The server must be running with AUTH_MODE=mock,
-// which seeds `testuser` and configures the mock auth service to ignore the
-// password.
+// Check 3 makes one model call when the server has MODEL_MODE=real; under
+// MODEL_MODE=mock the reply is canned and Ally writes nothing. The server must
+// be running with AUTH_MODE=mock, which seeds `testuser` and configures the
+// mock auth service to ignore the password.
 
 import assert from "node:assert";
 import { randomUUID } from "node:crypto";
@@ -24,6 +27,12 @@ import { randomUUID } from "node:crypto";
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 
 const IRB_PROTOCOL = "irb-protocol";
+
+// What the turn tells Ally: enough to draft a section, and a request to.
+const TURN_MESSAGE =
+  "The study is titled 'Readmissions after hip replacement, 2018 to 2023'. "
+  + "The principal investigator is Dr. Jane Doe in the Department of Medicine. "
+  + "Please draft the title and personnel section now.";
 
 interface Session {
   base_url: string;
@@ -52,6 +61,11 @@ interface Document {
 interface OpenedDocument {
   id: string;
   document: Document;
+}
+
+interface TurnReply {
+  message: string[];
+  tool_rounds: { text: string[]; calls: { name: string; input: unknown; ok: boolean }[] }[];
 }
 
 interface Template {
@@ -191,6 +205,47 @@ async function check_write(
     await open_document(session, chat_id), { id: document_id, document }, "open after write");
 }
 
+// The sections a turn's reply says Ally wrote.
+function sections_ally_wrote(reply: TurnReply): string[] {
+  return reply.tool_rounds
+    .flatMap((round) => round.calls)
+    .filter((call) => "update_section" === call.name && call.ok)
+    .map((call) => (call.input as { section_id: string }).section_id);
+}
+
+// The roles and contents of a chat's messages, oldest first.
+async function messages_of(
+    session: Session, chat_id: string): Promise<{ role: string; content: string }[]> {
+  const res = await request(session, "GET", `/chats/${chat_id}/messages`);
+  expect_status(res, 200, "chat messages");
+  return (JSON.parse(res.body) as { messages: { role: string; content: string }[] }).messages;
+}
+
+// One turn with Ally is answered and recorded, and the document then holds
+// what Ally wrote: those sections are Ally's, or nothing moved.
+async function check_turn(session: Session, chat_id: string, document_id: string): Promise<void> {
+  const before = await read_document(session, document_id);
+  const res = await request(
+    session, "POST", `/applications/${IRB_PROTOCOL}`, { chat_id, message: TURN_MESSAGE });
+  expect_status(res, 200, "turn");
+  const reply = JSON.parse(res.body) as TurnReply;
+
+  assert.ok(reply.message.length > 0, "the turn answered nothing");
+  const messages = await messages_of(session, chat_id);
+  assert.deepStrictEqual(messages.map((message) => message.role), ["user", "assistant"]);
+  assert.strictEqual(messages[0]!.content, TURN_MESSAGE);
+  const after = await read_document(session, document_id);
+  const written = sections_ally_wrote(reply);
+  if (0 === written.length) {
+    assert.deepStrictEqual(after, before, "the document moved though Ally wrote nothing");
+    return;
+  }
+  assert.ok(after.revision > before.revision, "Ally wrote, but the document did not move");
+  for (const section_id of written) {
+    assert.strictEqual(after.sections[section_id]?.written_by, "assistant", `section ${section_id}`);
+  }
+}
+
 // Writes the server must refuse, none of which moves the document.
 async function check_refused_writes(
     session: Session, document_id: string, section_id: string): Promise<void> {
@@ -252,6 +307,7 @@ export async function document_round_trip(base_url: string): Promise<void> {
     const template = await check_template(session, IRB_PROTOCOL);
     const section_id = template.sections[0]!.id;
     await check_write(session, chat_id, opened.id, section_id);
+    await check_turn(session, chat_id, opened.id);
     await check_refused_writes(session, opened.id, section_id);
     await check_refused_reads(session);
     await check_refused_opens(session, chat_ids);
