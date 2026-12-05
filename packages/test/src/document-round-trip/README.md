@@ -3,7 +3,7 @@
 End-to-end check of **a chat's document**: opened through an application, then read and written by its id. Logs in once as `testuser` and runs:
 
 1. **Open.** Create a chat → `PUT /api/applications/irb-protocol/chats/:chat_id/document` → assert 200, an empty document following `irb-protocol` that the user and the assistant may write, and `GET /api/chats` reports `irb-protocol` → repeat the `PUT` → assert the same document id.
-2. **Template.** `GET /api/templates/irb-protocol` → assert 200 and that each section carries only `id`, `title` and `required` → an unknown template id → assert **404**.
+2. **Template.** `GET /api/templates/irb-protocol` → assert 200 and that each section carries only `id`, `title`, `required` and a non-empty `guidance` → an unknown template id → assert **404**.
 3. **Write.** `PUT /api/documents/:document_id/sections/:section_id` for the template's first section → assert 200 and revision 1 → `GET /api/documents/:document_id` and a repeated open both answer the document as written.
 4. **Opening.** `POST /api/applications/irb-protocol` with the chat id and no message → assert 200, a non-empty reply, and that `GET /api/chats/:chat_id/messages` holds only one assistant message → repeat it → assert **409**.
 5. **Turn.** `POST /api/applications/irb-protocol` with the chat id and a message asking Ally to draft a section → assert 200, a non-empty reply, and the user and assistant messages after the opening on `GET /api/chats/:chat_id/messages`.

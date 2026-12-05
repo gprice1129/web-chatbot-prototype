@@ -74,7 +74,7 @@ interface TurnReply {
 interface Template {
   id: string;
   title: string;
-  sections: { id: string; title: string; required: boolean }[];
+  sections: { id: string; title: string; required: boolean; guidance: string }[];
 }
 
 // Log in and keep the session cookie for every later request.
@@ -170,7 +170,8 @@ async function check_open(session: Session, chat_id: string): Promise<OpenedDocu
   return opened;
 }
 
-// The document's template is served by id, without what is written for the model.
+// The document's template is served by id, each section with its guidance for
+// the user and without what is written for the model.
 async function check_template(session: Session, template_id: string): Promise<Template> {
   const res = await request(session, "GET", `/templates/${template_id}`);
   expect_status(res, 200, "template read");
@@ -179,7 +180,8 @@ async function check_template(session: Session, template_id: string): Promise<Te
   assert.strictEqual(template.id, template_id);
   assert.ok(template.sections.length > 0, "template has no sections");
   for (const section of template.sections) {
-    assert.deepStrictEqual(Object.keys(section).sort(), ["id", "required", "title"]);
+    assert.deepStrictEqual(Object.keys(section).sort(), ["guidance", "id", "required", "title"]);
+    assert.ok(section.guidance.trim().length > 0, `section ${section.id} has no guidance`);
   }
   expect_status(await request(session, "GET", "/templates/no-such-template"), 404,
     "unknown template");
