@@ -106,14 +106,12 @@ interface TemplateMetadata {
 /*
  * Idea: What belongs in a section, in words written for its reader.
  *
- * `model` is written for the model.
- *
- * TODO:[documents] template files also carry `user_placeholder`, which a
- * person sees until a section is written. Nothing reads it yet; it belongs
- * here.
+ * `model` is written for the model, `user` for the person writing the
+ * document.
  */
 interface TemplateGuidance {
   model: string;
+  user: string;
 }
 
 /*
@@ -182,7 +180,7 @@ function parse_document_template(value: unknown): Result<DocumentTemplate> {
  */
 function _parse_template_section(raw: unknown): Result<TemplateSection> {
   if (!is_object(raw)) return { ok: false, error: "must be an object" };
-  const { id, title, required, model_guidance } = raw;
+  const { id, title, required, model_guidance, user_placeholder } = raw;
   if (!is_string(id) || !_SECTION_ID.test(id)) {
     return {
       ok: false,
@@ -199,8 +197,12 @@ function _parse_template_section(raw: unknown): Result<TemplateSection> {
   if (!_has_text(model_guidance)) {
     return { ok: false, error: `${id}: model_guidance must be a non-empty string` };
   }
+  if (!_has_text(user_placeholder)) {
+    return { ok: false, error: `${id}: user_placeholder must be a non-empty string` };
+  }
   const metadata: TemplateMetadata = { id, title, required };
-  return { ok: true, value: { metadata, guidance: { model: model_guidance } } };
+  const guidance: TemplateGuidance = { model: model_guidance, user: user_placeholder };
+  return { ok: true, value: { metadata, guidance } };
 }
 
 /*

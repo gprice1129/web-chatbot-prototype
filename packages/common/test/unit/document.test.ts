@@ -32,15 +32,15 @@ const TEMPLATE: DocumentTemplate = {
   sections: [
     {
       metadata: { id: "background", title: "Background", required: true },
-      guidance: { model: "Why it matters." },
+      guidance: { model: "Why it matters.", user: "Why this study matters." },
     },
     {
       metadata: { id: "aims", title: "Specific aims", required: false },
-      guidance: { model: "Numbered aims." },
+      guidance: { model: "Numbered aims.", user: "What the study will find out." },
     },
     {
       metadata: { id: "design", title: "Study design", required: true },
-      guidance: { model: "What is done." },
+      guidance: { model: "What is done.", user: "How the study is run." },
     },
   ],
 };
@@ -48,7 +48,9 @@ const TEMPLATE: DocumentTemplate = {
 // TEMPLATE's sections as a content file would hold them: flat, each one guided.
 function authored_sections(): Array<Record<string, unknown>> {
   return TEMPLATE.sections.map((section) => ({
-    ...section.metadata, model_guidance: section.guidance.model,
+    ...section.metadata,
+    model_guidance: section.guidance.model,
+    user_placeholder: section.guidance.user,
   }));
 }
 
@@ -68,7 +70,7 @@ describe("parse_document_template", () => {
   });
 
   it("leaves behind what the template does not define", () => {
-    const with_extras = authored_section({ user_placeholder: "Why this study matters." });
+    const with_extras = authored_section({ reviewer_note: "Check the citations." });
     assert.deepEqual(
       parse_document_template(with_extras),
       { ok: true, value: { ...TEMPLATE, sections: [TEMPLATE.sections[0]] } });
@@ -105,6 +107,9 @@ describe("parse_document_template", () => {
     refused({ model_guidance: " " }, "background: model_guidance must be a non-empty string");
     refused({ model_guidance: undefined },
       "background: model_guidance must be a non-empty string");
+    refused({ user_placeholder: " " }, "background: user_placeholder must be a non-empty string");
+    refused({ user_placeholder: undefined },
+      "background: user_placeholder must be a non-empty string");
     assert.deepEqual(
       parse_document_template(authored({ sections: ["aims"] })),
       { ok: false, error: "template irb-protocol: section 0: must be an object" });
