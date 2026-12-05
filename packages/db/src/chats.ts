@@ -7,6 +7,7 @@ import type {
   ChatMessage,
   ChatMessageRole,
   ChatMessageWithFileIds,
+  ChatTitleAuthor,
   ChatTranscriptTurn,
 } from "./types.js";
 
@@ -113,14 +114,17 @@ class ChatDbService {
     return result.rows[0];
   }
 
+  // `by` names the user's chat. A title the user gave is replaced only by the
+  // user. Null, with nothing changed, when it stands or the chat is not theirs.
   async update_chat_title(
-    chat_id: string, user_id: string, title: string
+    chat_id: string, user_id: string, title: string, by: ChatTitleAuthor
   ): Promise<Chat | null> {
     const result = await this._exec.query(
-      `UPDATE chats SET title = $3
+      `UPDATE chats SET title = $3, titled_by = $4
         WHERE id = $1 AND user_id = $2
+          AND ($4 = 'user' OR titled_by IS DISTINCT FROM 'user')
         RETURNING *`,
-      [chat_id, user_id, title]);
+      [chat_id, user_id, title, by]);
     assert(result.rows.length <= 1);
     if (result.rows.length === 0) return null;
     return result.rows[0];

@@ -1,11 +1,12 @@
 // chats.test.ts
 //
-// Exercises chat registration against the real database: a chat is bound to
-// the application that serves it, only while it is unregistered.
+// Exercises chat registration and naming against the real database: a chat is
+// bound to the application that serves it, only while it is unregistered, and
+// an assistant names it only while the user has not.
 
 import * as assert from "node:assert/strict";
 import { after, beforeEach, describe, it } from "node:test";
-import { make_db_services } from "db";
+import { ChatTitleAuthor, make_db_services } from "db";
 import { make_test_pool, reset_db } from "./harness.js";
 import { add_message, make_chat, make_user } from "./common.js";
 
@@ -33,6 +34,69 @@ describe("create_chat", () => {
     const chat = await db.chat_db.create_chat(user_id, "c");
 
     assert.equal(chat.application_slug, null);
+  });
+
+  it("creates a chat nobody has named", async () => {
+    const user_id = await make_user(pool, "unnamed");
+
+    const chat = await db.chat_db.create_chat(user_id, "New Chat");
+
+    assert.equal(chat.titled_by, null);
+  });
+});
+
+describe("update_chat_title", () => {
+  const { USER, ASSISTANT } = ChatTitleAuthor;
+
+  it("names the chat as the user, whoever named it before", async () => {
+    const user_id = await make_user(pool, "renamer");
+    const chat_id = await make_chat(pool, user_id, "New Chat");
+    await db.chat_db.update_chat_title(chat_id, user_id, "Hip readmissions", ASSISTANT);
+
+    const named = await db.chat_db.update_chat_title(chat_id, user_id, "My protocol", USER);
+    const renamed = await db.chat_db.update_chat_title(chat_id, user_id, "My study", USER);
+
+    assert.equal(named?.title, "My protocol");
+    assert.equal(named?.titled_by, USER);
+    assert.equal(renamed?.title, "My study");
+  });
+
+  it("names the chat as the assistant when nobody has, and again after itself", async () => {
+    const user_id = await make_user(pool, "interviewed");
+    const chat_id = await make_chat(pool, user_id, "New Chat");
+
+    const named = await db.chat_db.update_chat_title(chat_id, user_id, "Hip readmissions", ASSISTANT);
+    const renamed = await db.chat_db.update_chat_title(chat_id, user_id, "Knee readmissions", ASSISTANT);
+
+    assert.equal(named?.title, "Hip readmissions");
+    assert.equal(named?.titled_by, ASSISTANT);
+    assert.equal(renamed?.title, "Knee readmissions");
+  });
+
+  it("keeps the user's title when the assistant names the chat", async () => {
+    const user_id = await make_user(pool, "decided");
+    const chat_id = await make_chat(pool, user_id, "New Chat");
+    await db.chat_db.update_chat_title(chat_id, user_id, "My protocol", USER);
+
+    const named = await db.chat_db.update_chat_title(chat_id, user_id, "Hip readmissions", ASSISTANT);
+
+    assert.equal(named, null);
+    const chat = await db.chat_db.get_chat_by_id(chat_id, user_id);
+    assert.equal(chat?.title, "My protocol");
+    assert.equal(chat?.titled_by, USER);
+  });
+
+  it("leaves alone another user's chat", async () => {
+    const owner_id = await make_user(pool, "owner");
+    const other_id = await make_user(pool, "other");
+    const chat_id = await make_chat(pool, owner_id, "New Chat");
+
+    for (const by of [USER, ASSISTANT]) {
+      assert.equal(await db.chat_db.update_chat_title(chat_id, other_id, "Taken", by), null);
+    }
+    const chat = await db.chat_db.get_chat_by_id(chat_id, owner_id);
+    assert.equal(chat?.title, "New Chat");
+    assert.equal(chat?.titled_by, null);
   });
 });
 

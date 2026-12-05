@@ -5,6 +5,7 @@ export {
   ChatMessage,
   ChatMessageRole,
   ChatMessageWithFileIds,
+  ChatTitleAuthor,
   ChatTranscriptTurn,
   DocumentHead,
   DocumentRecord,
@@ -30,6 +31,12 @@ enum ChatMessageRole {
   ASSISTANT = "assistant",
   SYSTEM = "system",
   TOOL = "tool",
+}
+
+// Who may give a chat its title.
+enum ChatTitleAuthor {
+  USER = "user",
+  ASSISTANT = "assistant",
 }
 
 interface Session {
@@ -61,6 +68,8 @@ interface Chat {
   id: string;
   user_id: string;
   title: string;
+  // Null while the chat has the title it was created with.
+  titled_by: ChatTitleAuthor | null;
   application_slug: string | null;
   metadata: Record<string, unknown>;
   created_at: Date;
