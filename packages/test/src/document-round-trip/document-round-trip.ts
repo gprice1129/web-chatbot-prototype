@@ -8,19 +8,23 @@
 //      document reads back as written.
 //   3. A turn with no message has Ally speak first in the new chat. Only its
 //      reply is recorded, and a second such turn is refused.
-//   4. One turn with Ally is answered and recorded on the chat, and the
-//      document then holds whatever Ally wrote during it.
-//   5. A write is refused when its revision is stale, its section or document
+//   4. One turn with Ally is answered and recorded on the chat. The document
+//      then holds whatever Ally wrote during it, and the chat has whatever
+//      name Ally gave it.
+//   5. Once the user has named the chat, a turn that asks Ally to rename it
+//      leaves the user's name in place.
+//   6. A write is refused when its revision is stale, its section or document
 //      is unknown, or its body or document id is malformed.
-//   6. A chat of another application, or an unknown chat, is refused on open.
-//   7. An application that does not open refuses a turn with no message.
+//   7. A chat of another application, or an unknown chat, is refused on open.
+//   8. An application that does not open refuses a turn with no message.
 //
 //   npm run document-round-trip -- [base-url]
 //
-// Checks 3 and 4 make one model call each when the server has MODEL_MODE=real;
-// under MODEL_MODE=mock the replies are canned and Ally writes nothing. The
-// server must be running with AUTH_MODE=mock, which seeds `testuser` and
-// configures the mock auth service to ignore the password.
+// Checks 3, 4 and 5 make one model call each when the server has
+// MODEL_MODE=real; under MODEL_MODE=mock the replies are canned and Ally
+// writes and names nothing. The server must be running with AUTH_MODE=mock,
+// which seeds `testuser` and configures the mock auth service to ignore the
+// password.
 
 import assert from "node:assert";
 import { randomUUID } from "node:crypto";
@@ -36,6 +40,11 @@ const TURN_MESSAGE =
   "The study is titled 'Readmissions after hip replacement, 2018 to 2023'. "
   + "The principal investigator is Dr. Jane Doe in the Department of Medicine. "
   + "Please draft the title and personnel section now.";
+
+// What the user calls the chat, and how they then ask Ally to rename it.
+const USER_TITLE = "Named by the user";
+const RENAME_MESSAGE =
+  "The study is now about knee replacements. Please rename this chat to match.";
 
 interface Session {
   base_url: string;
@@ -69,6 +78,12 @@ interface OpenedDocument {
 interface TurnReply {
   message: string[];
   tool_rounds: { text: string[]; calls: { name: string; input: unknown; ok: boolean }[] }[];
+}
+
+interface ListedChat {
+  id: string;
+  title: string;
+  application: string | null;
 }
 
 interface Template {
@@ -119,16 +134,14 @@ async function create_chat(session: Session, title: string): Promise<string> {
   return (JSON.parse(res.body) as { id: string }).id;
 }
 
-// The application a chat is registered to, as GET /chats reports it.
-async function application_of(session: Session, chat_id: string): Promise<string | null> {
+// A chat as GET /chats lists it.
+async function listed_chat(session: Session, chat_id: string): Promise<ListedChat> {
   const res = await request(session, "GET", "/chats");
   expect_status(res, 200, "chat list");
-  const { chats } = JSON.parse(res.body) as {
-    chats: { id: string; application: string | null }[];
-  };
+  const { chats } = JSON.parse(res.body) as { chats: ListedChat[] };
   const chat = chats.find((c) => c.id === chat_id);
   assert.ok(chat, `chat ${chat_id} missing from GET /chats`);
-  return chat.application;
+  return chat;
 }
 
 // The chat's document as the IRB protocol application opens it.
@@ -165,7 +178,7 @@ async function check_open(session: Session, chat_id: string): Promise<OpenedDocu
     revision: 0,
     sections: {},
   });
-  assert.strictEqual(await application_of(session, chat_id), IRB_PROTOCOL);
+  assert.strictEqual((await listed_chat(session, chat_id)).application, IRB_PROTOCOL);
   assert.deepStrictEqual(await open_document(session, chat_id), opened, "repeated open");
   return opened;
 }
@@ -242,6 +255,25 @@ async function expect_document_follows(
   }
 }
 
+// The name a reply says Ally gave the chat, as the server tidies it. Null when
+// Ally gave none.
+function name_ally_gave(reply: TurnReply): string | null {
+  const given = reply.tool_rounds
+    .flatMap((round) => round.calls)
+    .filter((call) => "set_title" === call.name && call.ok)
+    .at(-1);
+  if (undefined === given) return null;
+  return (given.input as { title: string }).title.replace(/\s+/g, " ").trim();
+}
+
+// After a reply the chat has the name the reply says Ally gave it, or the
+// name it had.
+async function expect_title_follows(
+    session: Session, chat_id: string, before: string, reply: TurnReply): Promise<void> {
+  const { title } = await listed_chat(session, chat_id);
+  assert.strictEqual(title, name_ally_gave(reply) ?? before);
+}
+
 // A turn with no message has Ally speak first in a chat nobody has spoken in.
 // Only its reply is recorded, and the chat cannot be opened twice.
 async function check_opening(session: Session, chat_id: string, document_id: string): Promise<void> {
@@ -259,10 +291,11 @@ async function check_opening(session: Session, chat_id: string, document_id: str
     409, "opening of a chat that has begun");
 }
 
-// One turn with Ally, after its opening, is answered and recorded, and the
-// document then holds what Ally wrote.
+// One turn with Ally, after its opening, is answered and recorded. The
+// document then holds what Ally wrote, and the chat has the name Ally gave it.
 async function check_turn(session: Session, chat_id: string, document_id: string): Promise<void> {
   const before = await read_document(session, document_id);
+  const { title } = await listed_chat(session, chat_id);
   const res = await request(
     session, "POST", `/applications/${IRB_PROTOCOL}`, { chat_id, message: TURN_MESSAGE });
   expect_status(res, 200, "turn");
@@ -274,6 +307,20 @@ async function check_turn(session: Session, chat_id: string, document_id: string
     messages.map((message) => message.role), ["assistant", "user", "assistant"]);
   assert.strictEqual(messages[1]!.content, TURN_MESSAGE);
   await expect_document_follows(session, document_id, before, reply);
+  await expect_title_follows(session, chat_id, title, reply);
+}
+
+// Once the user has named the chat, Ally cannot rename it, even when asked.
+async function check_user_title_stands(session: Session, chat_id: string): Promise<void> {
+  expect_status(
+    await request(session, "PATCH", `/chats/${chat_id}`, { title: USER_TITLE }), 200, "rename");
+  const res = await request(
+    session, "POST", `/applications/${IRB_PROTOCOL}`, { chat_id, message: RENAME_MESSAGE });
+  expect_status(res, 200, "turn after the user's rename");
+  const reply = JSON.parse(res.body) as TurnReply;
+
+  assert.strictEqual(name_ally_gave(reply), null, "the reply says Ally renamed the user's chat");
+  assert.strictEqual((await listed_chat(session, chat_id)).title, USER_TITLE);
 }
 
 // Writes the server must refuse, none of which moves the document.
@@ -348,6 +395,7 @@ export async function document_round_trip(base_url: string): Promise<void> {
     await check_write(session, chat_id, opened.id, section_id);
     await check_opening(session, chat_id, opened.id);
     await check_turn(session, chat_id, opened.id);
+    await check_user_title_stands(session, chat_id);
     await check_refused_writes(session, opened.id, section_id);
     await check_refused_reads(session);
     await check_refused_opens(session, chat_ids);
