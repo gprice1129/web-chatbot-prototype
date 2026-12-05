@@ -6,18 +6,21 @@
 //      again answers the same document.
 //   2. The document's template is read by id, a section is written, and the
 //      document reads back as written.
-//   3. One turn with Ally is answered and recorded on the chat, and the
+//   3. A turn with no message has Ally speak first in the new chat. Only its
+//      reply is recorded, and a second such turn is refused.
+//   4. One turn with Ally is answered and recorded on the chat, and the
 //      document then holds whatever Ally wrote during it.
-//   4. A write is refused when its revision is stale, its section or document
+//   5. A write is refused when its revision is stale, its section or document
 //      is unknown, or its body or document id is malformed.
-//   5. A chat of another application, or an unknown chat, is refused on open.
+//   6. A chat of another application, or an unknown chat, is refused on open.
+//   7. An application that does not open refuses a turn with no message.
 //
 //   npm run document-round-trip -- [base-url]
 //
-// Check 3 makes one model call when the server has MODEL_MODE=real; under
-// MODEL_MODE=mock the reply is canned and Ally writes nothing. The server must
-// be running with AUTH_MODE=mock, which seeds `testuser` and configures the
-// mock auth service to ignore the password.
+// Checks 3 and 4 make one model call each when the server has MODEL_MODE=real;
+// under MODEL_MODE=mock the replies are canned and Ally writes nothing. The
+// server must be running with AUTH_MODE=mock, which seeds `testuser` and
+// configures the mock auth service to ignore the password.
 
 import assert from "node:assert";
 import { randomUUID } from "node:crypto";
@@ -221,19 +224,10 @@ async function messages_of(
   return (JSON.parse(res.body) as { messages: { role: string; content: string }[] }).messages;
 }
 
-// One turn with Ally is answered and recorded, and the document then holds
-// what Ally wrote: those sections are Ally's, or nothing moved.
-async function check_turn(session: Session, chat_id: string, document_id: string): Promise<void> {
-  const before = await read_document(session, document_id);
-  const res = await request(
-    session, "POST", `/applications/${IRB_PROTOCOL}`, { chat_id, message: TURN_MESSAGE });
-  expect_status(res, 200, "turn");
-  const reply = JSON.parse(res.body) as TurnReply;
-
-  assert.ok(reply.message.length > 0, "the turn answered nothing");
-  const messages = await messages_of(session, chat_id);
-  assert.deepStrictEqual(messages.map((message) => message.role), ["user", "assistant"]);
-  assert.strictEqual(messages[0]!.content, TURN_MESSAGE);
+// After a reply the document holds what the reply says Ally wrote: those
+// sections are Ally's, or nothing moved.
+async function expect_document_follows(
+    session: Session, document_id: string, before: Document, reply: TurnReply): Promise<void> {
   const after = await read_document(session, document_id);
   const written = sections_ally_wrote(reply);
   if (0 === written.length) {
@@ -244,6 +238,40 @@ async function check_turn(session: Session, chat_id: string, document_id: string
   for (const section_id of written) {
     assert.strictEqual(after.sections[section_id]?.written_by, "assistant", `section ${section_id}`);
   }
+}
+
+// A turn with no message has Ally speak first in a chat nobody has spoken in.
+// Only its reply is recorded, and the chat cannot be opened twice.
+async function check_opening(session: Session, chat_id: string, document_id: string): Promise<void> {
+  const before = await read_document(session, document_id);
+  const res = await request(session, "POST", `/applications/${IRB_PROTOCOL}`, { chat_id });
+  expect_status(res, 200, "opening");
+  const reply = JSON.parse(res.body) as TurnReply;
+
+  assert.ok(reply.message.length > 0, "the opening said nothing");
+  const messages = await messages_of(session, chat_id);
+  assert.deepStrictEqual(messages.map((message) => message.role), ["assistant"]);
+  await expect_document_follows(session, document_id, before, reply);
+  expect_status(
+    await request(session, "POST", `/applications/${IRB_PROTOCOL}`, { chat_id }),
+    409, "opening of a chat that has begun");
+}
+
+// One turn with Ally, after its opening, is answered and recorded, and the
+// document then holds what Ally wrote.
+async function check_turn(session: Session, chat_id: string, document_id: string): Promise<void> {
+  const before = await read_document(session, document_id);
+  const res = await request(
+    session, "POST", `/applications/${IRB_PROTOCOL}`, { chat_id, message: TURN_MESSAGE });
+  expect_status(res, 200, "turn");
+  const reply = JSON.parse(res.body) as TurnReply;
+
+  assert.ok(reply.message.length > 0, "the turn answered nothing");
+  const messages = await messages_of(session, chat_id);
+  assert.deepStrictEqual(
+    messages.map((message) => message.role), ["assistant", "user", "assistant"]);
+  assert.strictEqual(messages[1]!.content, TURN_MESSAGE);
+  await expect_document_follows(session, document_id, before, reply);
 }
 
 // Writes the server must refuse, none of which moves the document.
@@ -295,6 +323,15 @@ async function check_refused_opens(session: Session, chat_ids: string[]): Promis
     404, "open for an unknown chat");
 }
 
+// An application that does not open refuses a turn with no message.
+async function check_refused_opening(session: Session, chat_ids: string[]): Promise<void> {
+  const chat_id = await create_chat(session, "Document: an application that does not open");
+  chat_ids.push(chat_id);
+  expect_status(
+    await request(session, "POST", "/applications/ally", { chat_id }),
+    400, "turn with no message where the application does not open");
+}
+
 export async function document_round_trip(base_url: string): Promise<void> {
   const username = process.env.TEST_USERNAME ?? "testuser";
   const password = process.env.TEST_PASSWORD ?? "irrelevant";
@@ -307,10 +344,12 @@ export async function document_round_trip(base_url: string): Promise<void> {
     const template = await check_template(session, IRB_PROTOCOL);
     const section_id = template.sections[0]!.id;
     await check_write(session, chat_id, opened.id, section_id);
+    await check_opening(session, chat_id, opened.id);
     await check_turn(session, chat_id, opened.id);
     await check_refused_writes(session, opened.id, section_id);
     await check_refused_reads(session);
     await check_refused_opens(session, chat_ids);
+    await check_refused_opening(session, chat_ids);
   } finally {
     for (const chat_id of chat_ids) {
       await request(session, "DELETE", `/chats/${chat_id}`);
