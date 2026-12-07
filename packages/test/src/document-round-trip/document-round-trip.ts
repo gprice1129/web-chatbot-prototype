@@ -13,14 +13,18 @@
 //      name Ally gave it.
 //   5. Once the user has named the chat, a turn that asks Ally to rename it
 //      leaves the user's name in place.
-//   6. A write is refused when its revision is stale, its section or document
+//   6. A turn that names a focus has Ally work on that one section: no other
+//      section moves. A focus on an unknown section, or with no message, is
+//      refused.
+//   7. A write is refused when its revision is stale, its section or document
 //      is unknown, or its body or document id is malformed.
-//   7. A chat of another application, or an unknown chat, is refused on open.
-//   8. An application that does not open refuses a turn with no message.
+//   8. A chat of another application, or an unknown chat, is refused on open.
+//   9. An application with no document refuses a turn with no message, and a
+//      turn that names a focus.
 //
 //   npm run document-round-trip -- [base-url]
 //
-// Checks 3, 4 and 5 make one model call each when the server has
+// Checks 3, 4, 5 and 6 make one model call each when the server has
 // MODEL_MODE=real; under MODEL_MODE=mock the replies are canned and Ally
 // writes and names nothing. The server must be running with AUTH_MODE=mock,
 // which seeds `testuser` and configures the mock auth service to ignore the
@@ -45,6 +49,12 @@ const TURN_MESSAGE =
 const USER_TITLE = "Named by the user";
 const RENAME_MESSAGE =
   "The study is now about knee replacements. Please rename this chat to match.";
+
+// The section the user chooses to work on, and what they tell Ally about it.
+const FOCUS_SECTION = "aims";
+const FOCUS_MESSAGE =
+  "The study has one aim: to estimate the 30-day readmission rate after knee "
+  + "replacement from 2018 to 2023. Please write this section now.";
 
 interface Session {
   base_url: string;
@@ -323,6 +333,41 @@ async function check_user_title_stands(session: Session, chat_id: string): Promi
   assert.strictEqual((await listed_chat(session, chat_id)).title, USER_TITLE);
 }
 
+// A turn that names a focus has Ally work on that section alone: whatever it
+// writes is that section, and every other section stays as it was.
+async function check_focus(session: Session, chat_id: string, document_id: string): Promise<void> {
+  const before = await read_document(session, document_id);
+  const res = await request(session, "POST", `/applications/${IRB_PROTOCOL}`,
+    { chat_id, message: FOCUS_MESSAGE, focus: FOCUS_SECTION });
+  expect_status(res, 200, "focused turn");
+  const reply = JSON.parse(res.body) as TurnReply;
+
+  assert.ok(reply.message.length > 0, "the focused turn answered nothing");
+  for (const section_id of sections_ally_wrote(reply)) {
+    assert.strictEqual(section_id, FOCUS_SECTION, "Ally wrote a section out of focus");
+  }
+  await expect_document_follows(session, document_id, before, reply);
+  const after = await read_document(session, document_id);
+  for (const [section_id, section] of Object.entries(before.sections)) {
+    if (FOCUS_SECTION === section_id) continue;
+    assert.deepStrictEqual(after.sections[section_id], section, `section ${section_id} moved`);
+  }
+}
+
+// A focus the server must refuse, none of which moves the document.
+async function check_refused_focus(
+    session: Session, chat_id: string, document_id: string): Promise<void> {
+  const before = await read_document(session, document_id);
+  const turn = (body: object) =>
+    request(session, "POST", `/applications/${IRB_PROTOCOL}`, { chat_id, ...body });
+
+  expect_status(
+    await turn({ message: FOCUS_MESSAGE, focus: "no_such_section" }),
+    400, "focus on an unknown section");
+  expect_status(await turn({ focus: FOCUS_SECTION }), 400, "focus with no message");
+  assert.deepStrictEqual(await read_document(session, document_id), before, "document moved");
+}
+
 // Writes the server must refuse, none of which moves the document.
 async function check_refused_writes(
     session: Session, document_id: string, section_id: string): Promise<void> {
@@ -372,13 +417,19 @@ async function check_refused_opens(session: Session, chat_ids: string[]): Promis
     404, "open for an unknown chat");
 }
 
-// An application that does not open refuses a turn with no message.
-async function check_refused_opening(session: Session, chat_ids: string[]): Promise<void> {
-  const chat_id = await create_chat(session, "Document: an application that does not open");
+// An application with no document does not open and has no section to focus
+// on, so it refuses a turn with no message and a turn that names a focus.
+async function check_application_without_document(
+    session: Session, chat_ids: string[]): Promise<void> {
+  const chat_id = await create_chat(session, "Document: an application with no document");
   chat_ids.push(chat_id);
   expect_status(
     await request(session, "POST", "/applications/ally", { chat_id }),
     400, "turn with no message where the application does not open");
+  expect_status(
+    await request(session, "POST", "/applications/ally",
+      { chat_id, message: FOCUS_MESSAGE, focus: FOCUS_SECTION }),
+    400, "focus where the application has no document");
 }
 
 export async function document_round_trip(base_url: string): Promise<void> {
@@ -396,10 +447,12 @@ export async function document_round_trip(base_url: string): Promise<void> {
     await check_opening(session, chat_id, opened.id);
     await check_turn(session, chat_id, opened.id);
     await check_user_title_stands(session, chat_id);
+    await check_focus(session, chat_id, opened.id);
+    await check_refused_focus(session, chat_id, opened.id);
     await check_refused_writes(session, opened.id, section_id);
     await check_refused_reads(session);
     await check_refused_opens(session, chat_ids);
-    await check_refused_opening(session, chat_ids);
+    await check_application_without_document(session, chat_ids);
   } finally {
     for (const chat_id of chat_ids) {
       await request(session, "DELETE", `/chats/${chat_id}`);
