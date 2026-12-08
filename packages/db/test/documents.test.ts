@@ -1,7 +1,7 @@
 // documents.test.ts
 //
 // Exercises document rows against the real database: ownership, the head
-// pointer at rest, and attachment to chats.
+// pointer at rest, attachment to chats, and the pruning of old versions.
 
 import * as assert from "node:assert/strict";
 import { after, beforeEach, describe, it } from "node:test";
@@ -199,6 +199,79 @@ describe("add_version", () => {
 
     const file = await pool.query("SELECT 1 FROM files WHERE id = $1", [file_id]);
     assert.equal(file.rows.length, 1);
+  });
+});
+
+// A document the user has written `count` times, each revision in its own
+// file. The files are returned in revision order.
+async function written_document(user_id: string, count: number) {
+  const record = await db.document_db.create_document(user_id, "irb-protocol", BOTH);
+  const files: string[] = [];
+  for (let revision = 0; revision < count; revision += 1) {
+    const file_id = await make_file(pool, user_id);
+    await db.document_db.add_version(
+      record.id, user_id, revision, file_id, DocumentAuthor.USER, "aims");
+    files.push(file_id);
+  }
+  return { id: record.id, files };
+}
+
+describe("prune_versions", () => {
+  it("keeps the newest versions, the head among them, and returns the files of the rest", async () => {
+    const user_id = await make_user(pool, "pruner");
+    const document = await written_document(user_id, 5);
+
+    const released = await db.document_db.prune_versions(document.id, user_id, 2);
+
+    assert.deepEqual(released.sort(), document.files.slice(0, 3).sort());
+    const versions = await db.document_db.get_versions(document.id, user_id);
+    assert.deepEqual(versions.map((v) => v.revision), [4, 5]);
+    const head = await db.document_db.get_head_version(document.id, user_id);
+    assert.equal(head?.file_id, document.files[4]);
+    assert.equal((await db.document_db.get_document_by_id(document.id, user_id))?.revision, 5);
+  });
+
+  it("deletes nothing from a document within the limit, or one never written", async () => {
+    const user_id = await make_user(pool, "within");
+    const document = await written_document(user_id, 2);
+    const unwritten = await written_document(user_id, 0);
+
+    assert.deepEqual(await db.document_db.prune_versions(document.id, user_id, 2), []);
+    assert.deepEqual(await db.document_db.prune_versions(unwritten.id, user_id, 1), []);
+    assert.equal((await db.document_db.get_versions(document.id, user_id)).length, 2);
+  });
+
+  it("returns a file once, however many deleted versions named it", async () => {
+    const user_id = await make_user(pool, "repeater");
+    const record = await db.document_db.create_document(user_id, "irb-protocol", BOTH);
+    const shared = await make_file(pool, user_id);
+    for (let revision = 0; revision < 3; revision += 1) {
+      await db.document_db.add_version(
+        record.id, user_id, revision, shared, DocumentAuthor.USER, "aims");
+    }
+
+    assert.deepEqual(await db.document_db.prune_versions(record.id, user_id, 1), [shared]);
+  });
+
+  it("leaves another user's document and other documents alone", async () => {
+    const owner = await make_user(pool, "prune-owner");
+    const other = await make_user(pool, "prune-other");
+    const document = await written_document(owner, 3);
+    const untouched = await written_document(owner, 3);
+
+    assert.deepEqual(await db.document_db.prune_versions(document.id, other, 1), []);
+    await db.document_db.prune_versions(document.id, owner, 1);
+
+    assert.equal((await db.document_db.get_versions(document.id, owner)).length, 1);
+    assert.equal((await db.document_db.get_versions(untouched.id, owner)).length, 3);
+  });
+
+  it("refuses to keep fewer than one version", async () => {
+    const user_id = await make_user(pool, "zero");
+    const document = await written_document(user_id, 2);
+
+    await assert.rejects(() => db.document_db.prune_versions(document.id, user_id, 0), /keep/);
+    assert.equal((await db.document_db.get_versions(document.id, user_id)).length, 2);
   });
 });
 

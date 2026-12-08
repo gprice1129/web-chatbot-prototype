@@ -146,6 +146,25 @@ class DocumentDbService {
     return result.rows;
   }
 
+  // Deletes every version of the user's document but its newest `keep`, the
+  // head among them. Returns the ids of the files the deleted versions named,
+  // each once. The files are left: a kept version, or something else, may
+  // still name one.
+  async prune_versions(
+    document_id: string, user_id: string, keep: number,
+  ): Promise<string[]> {
+    assert(Number.isInteger(keep) && keep >= 1, "keep must be a positive integer");
+    const result = await this._exec.query(
+      `DELETE FROM document_versions v
+        USING documents d
+        WHERE d.id = v.document_id AND d.id = $1 AND d.user_id = $2
+          AND v.revision <= d.revision - $3
+        RETURNING v.file_id`,
+      [document_id, user_id, keep]);
+    const file_ids = result.rows.map((row) => row.file_id as string);
+    return [...new Set(file_ids)];
+  }
+
   async delete_document(document_id: string, user_id: string): Promise<boolean> {
     const result = await this._exec.query(
       "DELETE FROM documents WHERE id = $1 AND user_id = $2",

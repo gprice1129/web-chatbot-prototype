@@ -114,4 +114,21 @@ class FileDbService {
       [file_ids, chat_id, user_id]);
     return result.rows;
   }
+
+  // Deletes those of the user's files that nothing names: no document
+  // version, chat, chat message or project. Returns the rows deleted, whose
+  // stored bytes are the caller's to remove.
+  async delete_unnamed_files(file_ids: string[], user_id: string): Promise<File[]> {
+    if (file_ids.length === 0) return [];
+    const result = await this._exec.query(
+      `DELETE FROM files f
+        WHERE f.id = ANY($1::uuid[]) AND f.user_id = $2
+          AND NOT EXISTS (SELECT 1 FROM document_versions WHERE file_id = f.id)
+          AND NOT EXISTS (SELECT 1 FROM chat_files WHERE file_id = f.id)
+          AND NOT EXISTS (SELECT 1 FROM chat_message_files WHERE file_id = f.id)
+          AND NOT EXISTS (SELECT 1 FROM project_files WHERE file_id = f.id)
+        RETURNING f.*`,
+      [file_ids, user_id]);
+    return result.rows;
+  }
 }
