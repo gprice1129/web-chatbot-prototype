@@ -47,6 +47,9 @@
     "password_max_length": 256,
     "body_limit": 4096
   },
+  "documents": {
+    "max_versions": 50
+  },
   "models": {
     "ally": {
       "effort": null,

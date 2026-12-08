@@ -68,6 +68,7 @@ unsets a value the profile set. The sections are:
 | `secrets_dir` | where compose reads the secret files (see below) |
 | `sources` | `knowledge`, `prompts` and `templates`: the host directories the app reads the knowledge base, the bots' prompts and the document templates from on startup, normally the three directories of the `packages/static` submodule |
 | `rate_limits`, `login_limits` | request limits |
+| `documents` | `max_versions`: the most versions kept per document |
 | `models` | per-bot generation parameters; `null` keeps the app's profile defaults |
 
 #### Secrets
@@ -148,6 +149,22 @@ yourself only if you run the server outside compose.
 | `LOGIN_USERNAME_MAX_LENGTH` | 64   | max username length, in characters |
 | `LOGIN_PASSWORD_MAX_LENGTH` | 256  | max password length, in characters |
 | `LOGIN_BODY_LIMIT`          | 4096 | max `/login` request body, in bytes |
+
+### 6. Document versions
+
+Every write to a document is stored as a new version. Only a document's newest
+versions are kept: after each write the server deletes the older ones, along
+with the stored files that nothing else uses. The current version is always
+kept.
+
+| env var | default | meaning |
+| ------- | ------- | ------- |
+| `DOCUMENT_MAX_VERSIONS` | 50 | most versions kept per document |
+
+The value is a positive integer and its default lives in `docker-compose.yml`.
+Like the limits above, a missing or invalid value fails fast at startup, so set
+it yourself only if you run the server outside compose. Lowering it takes
+effect on a document at its next write.
 
 ## Running
 

@@ -82,6 +82,7 @@ const SHAPE = {
     password_max_length: "LOGIN_PASSWORD_MAX_LENGTH",
     body_limit: "LOGIN_BODY_LIMIT",
   },
+  documents: { max_versions: "DOCUMENT_MAX_VERSIONS" },
   models: {
     ally: model_vars("MODEL_ALLY"),
     grant_review: model_vars("MODEL_GRANT_REVIEW"),

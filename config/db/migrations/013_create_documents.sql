@@ -36,11 +36,10 @@
 --     check-constraint change rather than a column.
 --   * no soft delete yet. nothing in the service layer filters deleted_at on
 --     the tables that have it (011).
---
--- TODO:[documents] versions grow without bound. a global configuration for
--- the most versions kept per document is still to be defined (config
--- profile -> env var, as the rate limits are), and with it the pruning of
--- older version rows and of files no version or chat still names.
+--   * versions are bounded by the service, not the schema. it keeps a
+--     document's newest versions, as many as DOCUMENT_MAX_VERSIONS allows,
+--     and after each write deletes the older version rows and the files
+--     nothing names any longer.
 
 begin;
 

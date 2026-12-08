@@ -967,6 +967,7 @@ checksum on a second run and still answers `200`.
 | `RATE_LIMIT_ALLY_MAX` / `RATE_LIMIT_ALLY_WINDOW` | Per-user Ally rate limit (default `30` / `1 minute`) |
 | `RATE_LIMIT_GRANT_REVIEW_MAX` / `RATE_LIMIT_GRANT_REVIEW_WINDOW` | Per-user grant-review rate limit (default `10` / `1 hour`) |
 | `LOGIN_USERNAME_MAX_LENGTH` / `LOGIN_PASSWORD_MAX_LENGTH` / `LOGIN_BODY_LIMIT` | Login input and body-size limits |
+| `DOCUMENT_MAX_VERSIONS` | Most versions kept per document; older ones are deleted after each write (default `50`) |
 | `TRUST_PROXY` | When set (`true`, `false`, or hop count), controls Fastify `trustProxy` for client IP behind nginx |
 | `SSE_HEARTBEAT` | Interval between keep-alive comments on a streamed bot reply, as a duration like the rate-limit windows (default `15 seconds`) |
 
