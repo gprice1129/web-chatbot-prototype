@@ -1,7 +1,32 @@
 import { describe, it } from "node:test";
 import * as assert from "node:assert/strict";
 
-import { parse_iso_date, parse_duration_ms } from "common";
+import { iso_now, is_iso_time, parse_iso_date, parse_duration_ms } from "common";
+
+describe("is_iso_time", () => {
+  it("accepts a time as iso_now writes one", () => {
+    assert.equal(is_iso_time(iso_now()), true);
+    assert.equal(is_iso_time("2026-08-06T10:00:00.000Z"), true);
+  });
+
+  it("refuses a time that does not exist", () => {
+    for (const text of ["2026-02-30T10:00:00.000Z", "2026-13-01T10:00:00.000Z", "2026-08-06T25:00:00.000Z"]) {
+      assert.equal(is_iso_time(text), false, text);
+    }
+  });
+
+  it("refuses every other shape the Date built-in would accept", () => {
+    for (const text of ["2026-08-06T10:00:00Z", "2026-08-06T10:00:00.000+00:00", "2026-08-06", "August 6, 2026", ""]) {
+      assert.equal(is_iso_time(text), false, JSON.stringify(text));
+    }
+  });
+
+  it("refuses what is not text", () => {
+    for (const value of [undefined, null, 1786010400000, new Date()]) {
+      assert.equal(is_iso_time(value), false, String(value));
+    }
+  });
+});
 
 describe("parse_iso_date", () => {
   it("reads a date in the one accepted shape as UTC midnight", () => {

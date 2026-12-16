@@ -1,10 +1,12 @@
 export {
   iso_now,
+  is_iso_time,
   parse_iso_date,
   parse_duration_ms,
 }
 
 import type { Result } from "#common/result.js";
+import { is_string } from "#common/type-checker.js";
 
 // Milliseconds per unit a duration may be written in.
 const _UNIT_MS: Record<string, number> = {
@@ -25,6 +27,22 @@ const _UNIT_MS: Record<string, number> = {
  */
 function iso_now(): string {
   return new Date().toISOString();
+}
+
+/*
+ * Idea: Whether a value is a time exactly as this application writes one.
+ *
+ * (unknown) => boolean
+ * The text is read as a time and written back out; only text that survives
+ * the round trip unchanged passes. Every other ISO 8601 shape is refused.
+ * Pure
+ * Public
+ */
+function is_iso_time(value: unknown): value is string {
+  if (!is_string(value)) return false;
+  const time = new Date(value);
+  if (Number.isNaN(time.getTime())) return false;
+  return time.toISOString() === value;
 }
 
 /*

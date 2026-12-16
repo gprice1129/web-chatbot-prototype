@@ -28,6 +28,7 @@ import * as path from "node:path";
 
 import { find_files, read_text } from "#common/file.js";
 import { map_error, type Result } from "#common/result.js";
+import { is_iso_time } from "#common/time.js";
 import { is_boolean, is_object, is_string } from "#common/type-checker.js";
 
 /*
@@ -355,7 +356,7 @@ function _parse_section(raw: unknown): Result<DocumentSection> {
   if (!_has_text(text)) return { ok: false, error: "text must be a non-empty string" };
   if (!_is_status(status)) return { ok: false, error: "unknown status" };
   if (!_is_author(written_by)) return { ok: false, error: "unknown written_by" };
-  if (!_is_iso_time(written_at)) {
+  if (!is_iso_time(written_at)) {
     return { ok: false, error: "written_at must be an ISO 8601 time" };
   }
   return { ok: true, value: { text, status, written_by, written_at } };
@@ -377,20 +378,6 @@ function _is_author(value: unknown): value is DocumentAuthor {
  */
 function _is_status(value: unknown): value is SectionStatus {
   return (Object.values(SectionStatus) as unknown[]).includes(value);
-}
-
-/*
- * Idea: Whether a value is a time exactly as this application writes one.
- *
- * (unknown) => boolean
- * Pure
- * Private
- */
-function _is_iso_time(value: unknown): value is string {
-  if (!is_string(value)) return false;
-  const time = new Date(value);
-  if (Number.isNaN(time.getTime())) return false;
-  return time.toISOString() === value;
 }
 
 /*

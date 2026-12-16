@@ -41,7 +41,18 @@ export {
 } from "#common/secret.js";
 
 export {
+  LogLevel,
+  resolve_fields,
+} from "#common/log.js";
+
+export type {
+  Logger,
+  LazyLogFields,
+} from "#common/log.js";
+
+export {
   iso_now,
+  is_iso_time,
   parse_iso_date,
   parse_duration_ms,
 } from "#common/time.js";

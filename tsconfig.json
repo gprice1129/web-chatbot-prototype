@@ -2,6 +2,7 @@
   "files": [],
   "references": [
     { "path": "./packages/common" },
+    { "path": "./packages/logging" },
     { "path": "./packages/knowledge_graph" },
     { "path": "./packages/aim_hi_chatbot" },
     { "path": "./packages/db" },

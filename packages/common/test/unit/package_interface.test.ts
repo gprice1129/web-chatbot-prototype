@@ -11,6 +11,7 @@ describe("the common package interface", () => {
     assert.deepEqual(surface, [
       "DocumentAuthor",
       "DocumentWriteError",
+      "LogLevel",
       "SectionStatus",
       "as_list",
       "empty_document",
@@ -18,6 +19,7 @@ describe("the common package interface", () => {
       "find_files",
       "find_markdown",
       "is_boolean",
+      "is_iso_time",
       "is_missing",
       "is_number",
       "is_object",
@@ -37,6 +39,7 @@ describe("the common package interface", () => {
       "read_markdown",
       "read_secret",
       "read_text",
+      "resolve_fields",
       "sections_written",
       "separate_frontmatter",
       "unless_aborted",

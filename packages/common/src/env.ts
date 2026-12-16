@@ -14,6 +14,10 @@ import type { Result } from "#common/result.js";
  * startup or falls back, and attaches which variable it was reading.
  */
 
+// TODO:[config] add parse_choice<T extends string>(raw, choices, fallback):
+// Result<T> here, in the commit that first reads LOG_LEVEL. A cast to LogLevel
+// would let pino accept "silent" and "fatal", which drop every event.
+
 /*
  * Idea: Read a true/false flag. Unset or blank means the fallback.
  *

@@ -5,6 +5,7 @@ FROM node:24-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 COPY packages/common/package.json packages/common/package.json
+COPY packages/logging/package.json packages/logging/package.json
 COPY packages/knowledge_graph/package.json packages/knowledge_graph/package.json
 COPY packages/aim_hi_webserver/package.json packages/aim_hi_webserver/package.json
 COPY packages/aim_hi_chatbot/package.json packages/aim_hi_chatbot/package.json
@@ -17,6 +18,7 @@ RUN npm ci
 
 COPY tsconfig.json tsconfig.base.json ./
 COPY packages/common packages/common
+COPY packages/logging packages/logging
 COPY packages/knowledge_graph packages/knowledge_graph
 COPY packages/aim_hi_webserver packages/aim_hi_webserver
 COPY packages/aim_hi_chatbot packages/aim_hi_chatbot
