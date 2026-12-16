@@ -6,8 +6,30 @@ import {
   parse_boolean,
   parse_positive_int,
   parse_choice,
+  parse_required_text,
   resolve_log_level,
+  resolve_files_base_path,
 } from "common";
+
+// What `read` returns while the variable holds `value`, or is unset for undefined.
+function with_env<T>(name: string, value: string | undefined, read: () => T): T {
+  const before = process.env[name];
+  try {
+    set_env(name, value);
+    return read();
+  } finally {
+    set_env(name, before);
+  }
+}
+
+// Set the variable, or unset it for undefined.
+function set_env(name: string, value: string | undefined): void {
+  if (undefined === value) {
+    delete process.env[name];
+    return;
+  }
+  process.env[name] = value;
+}
 
 describe("parse_boolean", () => {
   it("reads unset or blank as the fallback", () => {
@@ -71,20 +93,48 @@ describe("parse_choice", () => {
   });
 });
 
+describe("parse_required_text", () => {
+  it("reads text as it is written", () => {
+    assert.deepEqual(parse_required_text("/srv/data"), { ok: true, value: "/srv/data" });
+    assert.deepEqual(parse_required_text(" a b "), { ok: true, value: " a b " });
+  });
+
+  it("fails on unset or blank", () => {
+    for (const raw of [undefined, "", "  "]) {
+      assert.deepEqual(parse_required_text(raw),
+        { ok: false, error: "expected a value" },
+        `for ${JSON.stringify(raw)}`);
+    }
+  });
+});
+
 describe("resolve_log_level", () => {
   it("reads unset or blank as info", () => {
-    assert.equal(resolve_log_level(undefined), LogLevel.INFO);
-    assert.equal(resolve_log_level("  "), LogLevel.INFO);
+    assert.equal(with_env("LOG_LEVEL", undefined, resolve_log_level), LogLevel.INFO);
+    assert.equal(with_env("LOG_LEVEL", "  ", resolve_log_level), LogLevel.INFO);
   });
 
   it("reads each level by its name", () => {
     for (const level of Object.values(LogLevel)) {
-      assert.equal(resolve_log_level(level), level);
+      assert.equal(with_env("LOG_LEVEL", level, resolve_log_level), level);
     }
   });
 
   it("throws on any other word, naming the variable", () => {
-    assert.throws(() => resolve_log_level("silent"),
+    assert.throws(() => with_env("LOG_LEVEL", "silent", resolve_log_level),
       { message: 'LOG_LEVEL: expected one of debug, info, warn, error, got "silent"' });
+  });
+});
+
+describe("resolve_files_base_path", () => {
+  it("reads the path as it is written", () => {
+    assert.equal(with_env("FILES_BASE_PATH", "/srv/files", resolve_files_base_path), "/srv/files");
+  });
+
+  it("throws on unset or blank, naming the variable", () => {
+    for (const missing of [undefined, "  "]) {
+      assert.throws(() => with_env("FILES_BASE_PATH", missing, resolve_files_base_path),
+        { message: "FILES_BASE_PATH: expected a value" });
+    }
   });
 });

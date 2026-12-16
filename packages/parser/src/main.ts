@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 import { buffer } from "node:stream/consumers";
-import { resolve_log_level } from "common";
+import { resolve_files_base_path, resolve_log_level } from "common";
 import { make_db_services, FileStatus } from "db";
 import {
   type PgBoss,
@@ -13,12 +13,11 @@ import { make_pino_logger } from "logging";
 import { parse_file } from "#lib/parser.js";
 
 async function main(): Promise<void> {
-  const level = resolve_log_level(process.env["LOG_LEVEL"]);
-  const logger = make_pino_logger({ service: "parser", level });
+  const logger = make_pino_logger({ service: "parser", level: resolve_log_level() });
   const db = make_db_services();
   const boss = await start_job_queue();
   const file_service = new LocalFileService({
-    base_path: required_env("FILES_BASE_PATH"),
+    base_path: resolve_files_base_path(),
   });
   await register_parser(boss, async (jobs: PgBoss.Job<ParseFileJob>[]) => {
     for (const job of jobs) {
@@ -55,14 +54,6 @@ async function main(): Promise<void> {
       process.exit(0);
     });
   }
-}
-
-function required_env(name: string): string {
-  const val = process.env[name];
-  if (undefined === val || "" === val) {
-    throw new Error(`Missing required environment variable: ${name}`);
-  }
-  return val;
 }
 
 await main();

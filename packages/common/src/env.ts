@@ -2,7 +2,9 @@ export {
   parse_boolean,
   parse_positive_int,
   parse_choice,
+  parse_required_text,
   resolve_log_level,
+  resolve_files_base_path,
 }
 
 import { LogLevel } from "#common/log.js";
@@ -16,9 +18,9 @@ import { ok_or_throw, type Result } from "#common/result.js";
  * value or a Result error. The caller decides whether a bad value stops
  * startup or falls back, and attaches which variable it was reading.
  *
- * It also holds the readers of specific variables this system gives its
- * processes. Each of those knows its variable's name and throws on a bad
- * value.
+ * It also holds the readers of specific variables this system gives more than
+ * one of its processes. Each of those reads the environment itself, so its
+ * caller names no variable, and throws on a bad value.
  */
 
 /*
@@ -73,14 +75,40 @@ function parse_choice<T extends string>(
 }
 
 /*
- * Idea: Read LOG_LEVEL, the least important level a process logs. Unset or
- * blank means info.
+ * Idea: Read text that must be there. Unset or blank is an error.
  *
- * (string | undefined) => LogLevel
- * Throws on any other word.
+ * (string | undefined) => Result<string>
+ * The text is given back as written, surrounding whitespace included.
  * Pure
  * Public
  */
-function resolve_log_level(raw: string | undefined): LogLevel {
+function parse_required_text(raw: string | undefined): Result<string> {
+  if (raw === undefined || raw.trim() === "") return { ok: false, error: "expected a value" };
+  return { ok: true, value: raw };
+}
+
+/*
+ * Idea: Read LOG_LEVEL, the least important level a process logs. Unset or
+ * blank means info.
+ *
+ * () => LogLevel
+ * Throws on any other word.
+ * Side Effect: reads the environment
+ * Public
+ */
+function resolve_log_level(): LogLevel {
+  const raw = process.env["LOG_LEVEL"];
   return ok_or_throw(parse_choice(raw, Object.values(LogLevel), LogLevel.INFO), "LOG_LEVEL");
+}
+
+/*
+ * Idea: Read FILES_BASE_PATH, the directory uploaded files are kept in.
+ *
+ * () => string
+ * Throws when it is unset or blank.
+ * Side Effect: reads the environment
+ * Public
+ */
+function resolve_files_base_path(): string {
+  return ok_or_throw(parse_required_text(process.env["FILES_BASE_PATH"]), "FILES_BASE_PATH");
 }
