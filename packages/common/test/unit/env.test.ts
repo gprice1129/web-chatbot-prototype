@@ -6,6 +6,7 @@ import {
   parse_boolean,
   parse_positive_int,
   parse_choice,
+  parse_optional_text,
   parse_required_text,
   resolve_log_level,
   resolve_files_base_path,
@@ -93,10 +94,23 @@ describe("parse_choice", () => {
   });
 });
 
+describe("parse_optional_text", () => {
+  it("reads text, dropping surrounding whitespace", () => {
+    assert.equal(parse_optional_text("/srv/data"), "/srv/data");
+    assert.equal(parse_optional_text(" a b "), "a b");
+  });
+
+  it("reads unset or blank as null", () => {
+    for (const raw of [undefined, "", "  "]) {
+      assert.equal(parse_optional_text(raw), null, `for ${JSON.stringify(raw)}`);
+    }
+  });
+});
+
 describe("parse_required_text", () => {
-  it("reads text as it is written", () => {
+  it("reads text, dropping surrounding whitespace", () => {
     assert.deepEqual(parse_required_text("/srv/data"), { ok: true, value: "/srv/data" });
-    assert.deepEqual(parse_required_text(" a b "), { ok: true, value: " a b " });
+    assert.deepEqual(parse_required_text(" a b "), { ok: true, value: "a b" });
   });
 
   it("fails on unset or blank", () => {

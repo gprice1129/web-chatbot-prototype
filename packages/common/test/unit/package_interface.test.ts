@@ -36,6 +36,7 @@ describe("the common package interface", () => {
       "parse_duration_ms",
       "parse_frontmatter",
       "parse_iso_date",
+      "parse_optional_text",
       "parse_positive_int",
       "parse_required_text",
       "read_markdown",

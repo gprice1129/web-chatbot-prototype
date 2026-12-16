@@ -2,6 +2,7 @@ export {
   parse_boolean,
   parse_positive_int,
   parse_choice,
+  parse_optional_text,
   parse_required_text,
   resolve_log_level,
   resolve_files_base_path,
@@ -31,8 +32,8 @@ import { ok_or_throw, type Result } from "#common/result.js";
  * Public
  */
 function parse_boolean(raw: string | undefined, fallback: boolean): Result<boolean> {
-  if (raw === undefined || raw.trim() === "") return { ok: true, value: fallback };
-  const text = raw.trim();
+  const text = parse_optional_text(raw);
+  if (text === null) return { ok: true, value: fallback };
   if (text === "true") return { ok: true, value: true };
   if (text === "false") return { ok: true, value: false };
   return { ok: false, error: `expected true or false, got "${raw}"` };
@@ -46,10 +47,9 @@ function parse_boolean(raw: string | undefined, fallback: boolean): Result<boole
  * Public
  */
 function parse_positive_int(raw: string | undefined): Result<number> {
-  if (raw === undefined || raw.trim() === "") {
-    return { ok: false, error: "expected a positive integer" };
-  }
-  const n = Number(raw);
+  const text = parse_optional_text(raw);
+  if (text === null) return { ok: false, error: "expected a positive integer" };
+  const n = Number(text);
   if (!Number.isInteger(n) || n <= 0) {
     return { ok: false, error: `expected a positive integer, got "${raw}"` };
   }
@@ -65,8 +65,8 @@ function parse_positive_int(raw: string | undefined): Result<number> {
  */
 function parse_choice<T extends string>(
     raw: string | undefined, choices: readonly T[], fallback: T): Result<T> {
-  if (raw === undefined || raw.trim() === "") return { ok: true, value: fallback };
-  const text = raw.trim();
+  const text = parse_optional_text(raw);
+  if (text === null) return { ok: true, value: fallback };
   const found = choices.find((choice) => choice === text);
   if (found === undefined) {
     return { ok: false, error: `expected one of ${choices.join(", ")}, got "${raw}"` };
@@ -75,16 +75,32 @@ function parse_choice<T extends string>(
 }
 
 /*
+ * Idea: Read text that may be missing. Unset and blank both count as missing.
+ *
+ * (string | undefined) => string | null
+ * Surrounding whitespace is dropped.
+ * Pure
+ * Public
+ */
+function parse_optional_text(raw: string | undefined): string | null {
+  if (raw === undefined) return null;
+  const text = raw.trim();
+  if (text === "") return null;
+  return text;
+}
+
+/*
  * Idea: Read text that must be there. Unset or blank is an error.
  *
  * (string | undefined) => Result<string>
- * The text is given back as written, surrounding whitespace included.
+ * Surrounding whitespace is dropped.
  * Pure
  * Public
  */
 function parse_required_text(raw: string | undefined): Result<string> {
-  if (raw === undefined || raw.trim() === "") return { ok: false, error: "expected a value" };
-  return { ok: true, value: raw };
+  const text = parse_optional_text(raw);
+  if (text === null) return { ok: false, error: "expected a value" };
+  return { ok: true, value: text };
 }
 
 /*

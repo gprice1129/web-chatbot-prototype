@@ -5,6 +5,7 @@ export {
   parse_duration_ms,
 }
 
+import { parse_optional_text } from "#common/env.js";
 import type { Result } from "#common/result.js";
 import { is_string } from "#common/type-checker.js";
 
@@ -74,10 +75,8 @@ function parse_iso_date(value: unknown): Date | null {
  * Public
  */
 function parse_duration_ms(raw: string | undefined): Result<number> {
-  if (raw === undefined || raw.trim() === "") {
-    return { ok: false, error: "expected a duration" };
-  }
-  const text = raw.trim();
+  const text = parse_optional_text(raw);
+  if (text === null) return { ok: false, error: "expected a duration" };
   const digits = _leading_digits(text);
   const unit = text.slice(digits.length).trim().toLowerCase();
   const unit_ms = "" === unit ? 1 : _UNIT_MS[unit];

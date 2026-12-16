@@ -35,6 +35,7 @@ export {
   parse_boolean,
   parse_positive_int,
   parse_choice,
+  parse_optional_text,
   parse_required_text,
   resolve_log_level,
   resolve_files_base_path,
