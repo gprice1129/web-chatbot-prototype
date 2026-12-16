@@ -3,6 +3,7 @@ export {
   as_pino_logger,
 }
 export type {
+  LogDestination,
   LoggingOptions,
   PinoLogger,
 }
@@ -45,6 +46,11 @@ interface LoggingOptions {
 }
 
 /*
+ * Idea: Where a Logger's lines are written, one call for each line.
+ */
+type LogDestination = DestinationStream;
+
+/*
  * Idea: A Logger that also gives out the pino logger it writes through, for
  * the framework that will only log through pino itself.
  */
@@ -55,11 +61,11 @@ interface PinoLogger extends Logger {
 /*
  * Idea: Build the one Logger of a process.
  *
- * (LoggingOptions, DestinationStream?) => PinoLogger
+ * (LoggingOptions, LogDestination?) => PinoLogger
  * Side Effect: with no destination given, opens standard output for writing
  * Public
  */
-function make_pino_logger(options: LoggingOptions, destination?: DestinationStream): PinoLogger {
+function make_pino_logger(options: LoggingOptions, destination?: LogDestination): PinoLogger {
   return as_pino_logger(pino({
     level: options.level,
     base: { service: options.service },
@@ -75,11 +81,11 @@ function make_pino_logger(options: LoggingOptions, destination?: DestinationStre
 /*
  * Idea: Standard output, written without making the caller wait.
  *
- * () => DestinationStream
+ * () => LogDestination
  * Side Effect: opens standard output; pino flushes it when the process exits
  * Private
  */
-function _standard_output(): DestinationStream {
+function _standard_output(): LogDestination {
   return pino_destination({ dest: 1, sync: false });
 }
 

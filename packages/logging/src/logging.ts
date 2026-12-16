@@ -8,6 +8,7 @@ export {
 } from "#logging/pino-logger.js";
 
 export type {
+  LogDestination,
   LoggingOptions,
   PinoLogger,
 } from "#logging/pino-logger.js";
