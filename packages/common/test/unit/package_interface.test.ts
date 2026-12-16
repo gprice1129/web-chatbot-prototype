@@ -47,6 +47,7 @@ describe("the common package interface", () => {
       "resolve_fields",
       "resolve_files_base_path",
       "resolve_log_level",
+      "resolve_postgres_connection",
       "sections_written",
       "separate_frontmatter",
       "unless_aborted",

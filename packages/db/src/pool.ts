@@ -1,12 +1,9 @@
 export { make_pool };
 
 import * as pg from "pg";
-import { read_secret } from "common";
+import { resolve_postgres_connection } from "common";
 
-// pg reads PGHOST/PGPORT/PGUSER/PGDATABASE from the environment directly;
-// the password additionally supports the *_FILE secret convention. When no
-// password is resolved, fall back to pg's own env handling (no change).
+// A pool on the Postgres connection the environment describes.
 function make_pool(): pg.Pool {
-  const password = read_secret("PGPASSWORD");
-  return new pg.Pool(undefined !== password ? { password } : {});
+  return new pg.Pool(resolve_postgres_connection());
 }

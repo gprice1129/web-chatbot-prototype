@@ -6,10 +6,13 @@ export {
   parse_required_text,
   resolve_log_level,
   resolve_files_base_path,
+  resolve_postgres_connection,
 }
 
+import type { DatabaseConnection } from "#common/database.js";
 import { LogLevel } from "#common/log.js";
 import { ok_or_throw, type Result } from "#common/result.js";
+import { read_secret } from "#common/secret.js";
 
 /*
  * Main Concept
@@ -127,4 +130,23 @@ function resolve_log_level(): LogLevel {
  */
 function resolve_files_base_path(): string {
   return ok_or_throw(parse_required_text(process.env["FILES_BASE_PATH"]), "FILES_BASE_PATH");
+}
+
+/*
+ * Idea: Read how to reach the Postgres database, from PGHOST, PGPORT, PGUSER,
+ * PGDATABASE and the PGPASSWORD secret.
+ *
+ * () => DatabaseConnection
+ * Throws when a setting is unset or blank, or PGPORT is not a positive integer.
+ * Side Effect: reads the environment, and the file a secret is kept in
+ * Public
+ */
+function resolve_postgres_connection(): DatabaseConnection {
+  return {
+    host: ok_or_throw(parse_required_text(process.env["PGHOST"]), "PGHOST"),
+    port: ok_or_throw(parse_positive_int(process.env["PGPORT"]), "PGPORT"),
+    user: ok_or_throw(parse_required_text(process.env["PGUSER"]), "PGUSER"),
+    password: ok_or_throw(parse_required_text(read_secret("PGPASSWORD")), "PGPASSWORD"),
+    database: ok_or_throw(parse_required_text(process.env["PGDATABASE"]), "PGDATABASE"),
+  };
 }

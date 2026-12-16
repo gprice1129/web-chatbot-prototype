@@ -10,16 +10,22 @@ import {
   parse_required_text,
   resolve_log_level,
   resolve_files_base_path,
+  resolve_postgres_connection,
 } from "common";
 
 // What `read` returns while the variable holds `value`, or is unset for undefined.
 function with_env<T>(name: string, value: string | undefined, read: () => T): T {
-  const before = process.env[name];
+  return with_env_vars({ [name]: value }, read);
+}
+
+// What `read` returns while each variable holds its value, or is unset for undefined.
+function with_env_vars<T>(vars: Record<string, string | undefined>, read: () => T): T {
+  const before = Object.keys(vars).map((name) => [name, process.env[name]] as const);
   try {
-    set_env(name, value);
+    for (const [name, value] of Object.entries(vars)) set_env(name, value);
     return read();
   } finally {
-    set_env(name, before);
+    for (const [name, value] of before) set_env(name, value);
   }
 }
 
@@ -150,5 +156,69 @@ describe("resolve_files_base_path", () => {
       assert.throws(() => with_env("FILES_BASE_PATH", missing, resolve_files_base_path),
         { message: "FILES_BASE_PATH: expected a value" });
     }
+  });
+});
+
+describe("resolve_postgres_connection", () => {
+  // A complete set of connection variables.
+  const complete = {
+    PGHOST: "postgres",
+    PGPORT: "5432",
+    PGUSER: "app",
+    PGPASSWORD: "s3cret",
+    PGPASSWORD_FILE: undefined,
+    PGDATABASE: "app_db",
+  };
+
+  it("reads each setting from its variable", () => {
+    assert.deepEqual(with_env_vars(complete, resolve_postgres_connection), {
+      host: "postgres",
+      port: 5432,
+      user: "app",
+      password: "s3cret",
+      database: "app_db",
+    });
+  });
+
+  it("throws on an unset host, naming the variable", () => {
+    const vars = { ...complete, PGHOST: undefined };
+    assert.throws(() => with_env_vars(vars, resolve_postgres_connection),
+      { message: "PGHOST: expected a value" });
+  });
+
+  it("throws on an unset port, naming the variable", () => {
+    const vars = { ...complete, PGPORT: undefined };
+    assert.throws(() => with_env_vars(vars, resolve_postgres_connection),
+      { message: "PGPORT: expected a positive integer" });
+  });
+
+  it("throws on an unset user, naming the variable", () => {
+    const vars = { ...complete, PGUSER: undefined };
+    assert.throws(() => with_env_vars(vars, resolve_postgres_connection),
+      { message: "PGUSER: expected a value" });
+  });
+
+  it("throws on an unset password, naming the variable", () => {
+    const vars = { ...complete, PGPASSWORD: undefined };
+    assert.throws(() => with_env_vars(vars, resolve_postgres_connection),
+      { message: "PGPASSWORD: expected a value" });
+  });
+
+  it("throws on an unset database, naming the variable", () => {
+    const vars = { ...complete, PGDATABASE: undefined };
+    assert.throws(() => with_env_vars(vars, resolve_postgres_connection),
+      { message: "PGDATABASE: expected a value" });
+  });
+
+  it("throws on a blank setting as on an unset one", () => {
+    const vars = { ...complete, PGHOST: " " };
+    assert.throws(() => with_env_vars(vars, resolve_postgres_connection),
+      { message: "PGHOST: expected a value" });
+  });
+
+  it("throws on a port that is not a positive integer", () => {
+    const vars = { ...complete, PGPORT: "five" };
+    assert.throws(() => with_env_vars(vars, resolve_postgres_connection),
+      { message: 'PGPORT: expected a positive integer, got "five"' });
   });
 });

@@ -39,7 +39,12 @@ export {
   parse_required_text,
   resolve_log_level,
   resolve_files_base_path,
+  resolve_postgres_connection,
 } from "#common/env.js";
+
+export type {
+  DatabaseConnection,
+} from "#common/database.js";
 
 export {
   read_secret,

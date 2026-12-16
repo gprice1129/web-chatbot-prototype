@@ -6,7 +6,7 @@ export type {
 }
 
 import PgBoss from "pg-boss";
-import { read_secret, type Logger } from "common";
+import { resolve_postgres_connection, type Logger } from "common";
 
 // TODO:[jobs] guard pg-boss bootstrap with a postgres advisory lock so multiple
 // processes do not race the schema migrations / queue creation. today the
@@ -19,13 +19,10 @@ import { read_secret, type Logger } from "common";
 // process at a time runs the bootstrap.
 async function start_job_queue(logger: Logger): Promise<PgBoss> {
   // TODO:[jobs] add configuration
-  const boss = new PgBoss({
-    host: process.env["PGHOST"],
-    port: process.env["PGPORT"] ? Number(process.env["PGPORT"]) : undefined,
-    user: process.env["PGUSER"],
-    password: read_secret("PGPASSWORD"),
-    database: process.env["PGDATABASE"],
-  });
+  // TODO:[jobs] look into running pg-boss on the db package's pool, through
+  // its `db: { executeSql }` option, so this package reads no connection
+  // settings of its own.
+  const boss = new PgBoss(resolve_postgres_connection());
   boss.on("error", (err: Error) => logger.error("job queue error", { err }));
   await boss.start();
   return boss;
