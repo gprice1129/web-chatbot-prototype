@@ -1,7 +1,13 @@
 import { describe, it } from "node:test";
 import * as assert from "node:assert/strict";
 
-import { parse_boolean, parse_positive_int, parse_choice } from "common";
+import {
+  LogLevel,
+  parse_boolean,
+  parse_positive_int,
+  parse_choice,
+  resolve_log_level,
+} from "common";
 
 describe("parse_boolean", () => {
   it("reads unset or blank as the fallback", () => {
@@ -62,5 +68,23 @@ describe("parse_choice", () => {
   it("tells a choice from the same word in another case", () => {
     assert.deepEqual(parse_choice("Large", sizes, "small"),
       { ok: false, error: 'expected one of small, large, got "Large"' });
+  });
+});
+
+describe("resolve_log_level", () => {
+  it("reads unset or blank as info", () => {
+    assert.equal(resolve_log_level(undefined), LogLevel.INFO);
+    assert.equal(resolve_log_level("  "), LogLevel.INFO);
+  });
+
+  it("reads each level by its name", () => {
+    for (const level of Object.values(LogLevel)) {
+      assert.equal(resolve_log_level(level), level);
+    }
+  });
+
+  it("throws on any other word, naming the variable", () => {
+    assert.throws(() => resolve_log_level("silent"),
+      { message: 'LOG_LEVEL: expected one of debug, info, warn, error, got "silent"' });
   });
 });

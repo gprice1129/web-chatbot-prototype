@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 import { buffer } from "node:stream/consumers";
-import { LogLevel, ok_or_throw, parse_choice } from "common";
+import { resolve_log_level } from "common";
 import { make_db_services, FileStatus } from "db";
 import {
   type PgBoss,
@@ -13,7 +13,8 @@ import { make_pino_logger } from "logging";
 import { parse_file } from "#lib/parser.js";
 
 async function main(): Promise<void> {
-  const logger = make_pino_logger({ service: "parser", level: log_level() });
+  const level = resolve_log_level(process.env["LOG_LEVEL"]);
+  const logger = make_pino_logger({ service: "parser", level });
   const db = make_db_services();
   const boss = await start_job_queue();
   const file_service = new LocalFileService({
@@ -54,12 +55,6 @@ async function main(): Promise<void> {
       process.exit(0);
     });
   }
-}
-
-// Read LOG_LEVEL. Unset means info. An unknown value fails startup.
-function log_level(): LogLevel {
-  const read = parse_choice(process.env["LOG_LEVEL"], Object.values(LogLevel), LogLevel.INFO);
-  return ok_or_throw(read, "LOG_LEVEL");
 }
 
 function required_env(name: string): string {

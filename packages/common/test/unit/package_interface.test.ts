@@ -41,6 +41,7 @@ describe("the common package interface", () => {
       "read_secret",
       "read_text",
       "resolve_fields",
+      "resolve_log_level",
       "sections_written",
       "separate_frontmatter",
       "unless_aborted",

@@ -35,6 +35,7 @@ export {
   parse_boolean,
   parse_positive_int,
   parse_choice,
+  resolve_log_level,
 } from "#common/env.js";
 
 export {
