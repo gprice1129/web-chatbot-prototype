@@ -15,7 +15,7 @@ import { parse_file } from "#lib/parser.js";
 async function main(): Promise<void> {
   const logger = make_pino_logger({ service: "parser", level: resolve_log_level() });
   const db = make_db_services();
-  const boss = await start_job_queue();
+  const boss = await start_job_queue(logger.child({ component: "job_queue" }));
   const file_service = new LocalFileService({
     base_path: resolve_files_base_path(),
   });

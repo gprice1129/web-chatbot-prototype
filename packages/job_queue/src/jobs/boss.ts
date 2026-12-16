@@ -6,7 +6,7 @@ export type {
 }
 
 import PgBoss from "pg-boss";
-import { read_secret } from "common";
+import { read_secret, type Logger } from "common";
 
 // TODO:[jobs] guard pg-boss bootstrap with a postgres advisory lock so multiple
 // processes do not race the schema migrations / queue creation. today the
@@ -17,7 +17,7 @@ import { read_secret } from "common";
 // the robust fix is to wrap boss.start() (and any createQueue calls) in
 // `pg_advisory_lock(<constant>)` / `pg_advisory_unlock` so only one
 // process at a time runs the bootstrap.
-async function start_job_queue(): Promise<PgBoss> {
+async function start_job_queue(logger: Logger): Promise<PgBoss> {
   // TODO:[jobs] add configuration
   const boss = new PgBoss({
     host: process.env["PGHOST"],
@@ -26,7 +26,7 @@ async function start_job_queue(): Promise<PgBoss> {
     password: read_secret("PGPASSWORD"),
     database: process.env["PGDATABASE"],
   });
-  boss.on("error", (err: Error) => console.error("pg-boss error:", err));
+  boss.on("error", (err: Error) => logger.error("job queue error", { err }));
   await boss.start();
   return boss;
 }
