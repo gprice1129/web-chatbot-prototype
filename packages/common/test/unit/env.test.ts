@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import * as assert from "node:assert/strict";
 
-import { parse_boolean, parse_positive_int } from "common";
+import { parse_boolean, parse_positive_int, parse_choice } from "common";
 
 describe("parse_boolean", () => {
   it("reads unset or blank as the fallback", () => {

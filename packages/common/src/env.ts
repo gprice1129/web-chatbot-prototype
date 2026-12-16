@@ -1,6 +1,7 @@
 export {
   parse_boolean,
   parse_positive_int,
+  parse_choice,
 }
 
 import type { Result } from "#common/result.js";
@@ -13,10 +14,6 @@ import type { Result } from "#common/result.js";
  * value or a Result error. The caller decides whether a bad value stops
  * startup or falls back, and attaches which variable it was reading.
  */
-
-// TODO:[config] add parse_choice<T extends string>(raw, choices, fallback):
-// Result<T> here, in the commit that first reads LOG_LEVEL. A cast to LogLevel
-// would let pino accept "silent" and "fatal", which drop every event.
 
 /*
  * Idea: Read a true/false flag. Unset or blank means the fallback.
@@ -49,4 +46,22 @@ function parse_positive_int(raw: string | undefined): Result<number> {
     return { ok: false, error: `expected a positive integer, got "${raw}"` };
   }
   return { ok: true, value: n };
+}
+
+/*
+ * Idea: Read one word out of a fixed set. Unset or blank means the fallback.
+ *
+ * (string | undefined, readonly T[], T) => Result<T>
+ * Pure
+ * Public
+ */
+function parse_choice<T extends string>(
+    raw: string | undefined, choices: readonly T[], fallback: T): Result<T> {
+  if (raw === undefined || raw.trim() === "") return { ok: true, value: fallback };
+  const text = raw.trim();
+  const found = choices.find((choice) => choice === text);
+  if (found === undefined) {
+    return { ok: false, error: `expected one of ${choices.join(", ")}, got "${raw}"` };
+  }
+  return { ok: true, value: found };
 }
