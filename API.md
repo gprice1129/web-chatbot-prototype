@@ -958,7 +958,7 @@ checksum on a second run and still answers `200`.
 | `APP_ENV` | Set to `test` to seed test data and enable the test auth service |
 | `COOKIE_KEY` / `COOKIE_KEY_FILE` | Secret for signing session cookies |
 | `FILES_BASE_PATH` | Local-disk path used by the file storage backend |
-| `LOG_LEVEL` | Least important level the parser worker logs: `debug`, `info`, `warn` or `error` (default `info`). Any other value stops startup |
+| `LOG_LEVEL` | Least important level logged: `debug`, `info`, `warn` or `error` (default `info`). Any other value stops startup. One setting for every process; only the parser worker reads it so far |
 | `ANTHROPIC_BASE_URL` | Base URL the chatbot targets for LLM calls |
 | `ANTHROPIC_BASE_URL_API_KEY` / `ANTHROPIC_BASE_URL_API_KEY_FILE` | Credential for `ANTHROPIC_BASE_URL` |
 | `APP_DB_USER` / `APP_DB_PASSWORD` / `APP_DB_NAME` | Application Postgres connection settings |

@@ -11,6 +11,7 @@
     "auth_mode": "real",
     "model_mode": "real",
     "debug_mode": false,
+    "log_level": "info",
     "files_base_path": "/var/lib/aim_hi/uploads",
     "trust_proxy": 2,
     "sse_heartbeat": null

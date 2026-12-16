@@ -60,6 +60,7 @@ const SHAPE = {
     auth_mode: "AUTH_MODE",
     model_mode: "MODEL_MODE",
     debug_mode: "DEBUG_MODE",
+    log_level: "LOG_LEVEL",
     files_base_path: required("FILES_BASE_PATH"),
     trust_proxy: "TRUST_PROXY",
     sse_heartbeat: "SSE_HEARTBEAT",

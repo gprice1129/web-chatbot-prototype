@@ -84,6 +84,7 @@ services:
     restart: unless-stopped
     environment:
       FILES_BASE_PATH: ${FILES_BASE_PATH}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       PGHOST: postgres
       PGPORT: 5432
       PGUSER: ${APP_DB_USER}

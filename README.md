@@ -63,7 +63,7 @@ unsets a value the profile set. The sections are:
 | --- | --- |
 | `anthropic` | the API endpoint the chatbot targets (the key itself is a secret) |
 | `postgres` | the superuser, app role and database names (passwords are secrets) |
-| `app` | `auth_mode` and `model_mode`, each `real` or `mock`: mock auth seeds `testuser` and accepts any password; the mock model gives canned replies. `debug_mode` adds a `debug` trace (model rounds, tool calls, tokens) to Ally replies. Also the upload path and proxy trust |
+| `app` | `auth_mode` and `model_mode`, each `real` or `mock`: mock auth seeds `testuser` and accepts any password; the mock model gives canned replies. `debug_mode` adds a `debug` trace (model rounds, tool calls, tokens) to Ally replies. `log_level` is the least important level logged: `debug`, `info`, `warn` or `error`. Also the upload path and proxy trust |
 | `nginx`, `frontend` | the public hostname, and the frontend's base and API paths |
 | `secrets_dir` | where compose reads the secret files (see below) |
 | `sources` | `knowledge`, `prompts` and `templates`: the host directories the app reads the knowledge base, the bots' prompts and the document templates from on startup, normally the three directories of the `packages/static` submodule |

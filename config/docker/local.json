@@ -11,6 +11,7 @@
     "auth_mode": "mock",
     "model_mode": "real",
     "debug_mode": true,
+    "log_level": "debug",
     "files_base_path": "/var/lib/aim_hi/uploads",
     "trust_proxy": false,
     "sse_heartbeat": null
