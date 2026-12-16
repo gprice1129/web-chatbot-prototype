@@ -14,6 +14,7 @@ describe("the common package interface", () => {
       "LogLevel",
       "SectionStatus",
       "as_list",
+      "default_logger",
       "empty_document",
       "find_document_template",
       "find_files",

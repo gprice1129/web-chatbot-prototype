@@ -48,6 +48,7 @@ export {
 export {
   LogLevel,
   resolve_fields,
+  default_logger,
   recording_logger,
 } from "#common/log.js";
 
