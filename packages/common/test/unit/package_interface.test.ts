@@ -42,6 +42,7 @@ describe("the common package interface", () => {
       "read_markdown",
       "read_secret",
       "read_text",
+      "recording_logger",
       "resolve_fields",
       "resolve_files_base_path",
       "resolve_log_level",

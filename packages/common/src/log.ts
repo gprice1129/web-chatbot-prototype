@@ -2,11 +2,13 @@ export {
   LogLevel,
   resolve_fields,
   default_logger,
+  recording_logger,
 }
 export type {
   Logger,
   LogFields,
   LazyLogFields,
+  LoggedEvent,
 }
 
 /*
@@ -102,4 +104,48 @@ function _silent_logger(): Logger {
     child: () => logger,
   };
   return logger;
+}
+
+/*
+ * Idea: One event a recording Logger was given. The bindings of the Logger
+ * that reported it are among its fields.
+ */
+interface LoggedEvent {
+  level: LogLevel;
+  message: string;
+  fields: LogFields;
+}
+
+/*
+ * Idea: A Logger that keeps every event it and its children are given, paired
+ * with those events, for whoever needs to see what a component logged.
+ *
+ * () => { logger: Logger; events: LoggedEvent[] }
+ * Pure
+ * Public
+ */
+function recording_logger(): { logger: Logger; events: LoggedEvent[] } {
+  const events: LoggedEvent[] = [];
+  return { logger: _recorder(events, {}), events };
+}
+
+/*
+ * Idea: A Logger that adds each event to a shared list, with this Logger's
+ * bindings among the event's fields.
+ *
+ * (LoggedEvent[], LogFields) => Logger
+ * Pure
+ * Private
+ */
+function _recorder(events: LoggedEvent[], bindings: LogFields): Logger {
+  const record = (level: LogLevel) => (message: string, fields?: LazyLogFields) => {
+    events.push({ level, message, fields: { ...bindings, ...resolve_fields(fields) } });
+  };
+  return {
+    debug: record(LogLevel.DEBUG),
+    info: record(LogLevel.INFO),
+    warn: record(LogLevel.WARN),
+    error: record(LogLevel.ERROR),
+    child: (child_bindings) => _recorder(events, { ...bindings, ...child_bindings }),
+  };
 }

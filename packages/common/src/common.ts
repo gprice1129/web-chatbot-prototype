@@ -48,11 +48,13 @@ export {
 export {
   LogLevel,
   resolve_fields,
+  recording_logger,
 } from "#common/log.js";
 
 export type {
   Logger,
   LazyLogFields,
+  LoggedEvent,
 } from "#common/log.js";
 
 export {

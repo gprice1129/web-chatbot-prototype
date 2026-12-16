@@ -2,8 +2,10 @@ import { describe, it } from "node:test";
 import * as assert from "node:assert/strict";
 
 import {
+  LogLevel,
   resolve_fields,
   default_logger,
+  recording_logger,
 } from "#common/log.js";
 
 describe("resolve_fields", () => {
@@ -43,5 +45,37 @@ describe("default_logger", () => {
     logger.error("parsed", fields);
     logger.child({ job_id: "j1" }).error("parsed", fields);
     assert.equal(built, 0);
+  });
+});
+
+describe("recording_logger", () => {
+  it("keeps each event's level, message and fields, in order", () => {
+    const { logger, events } = recording_logger();
+    logger.debug("a");
+    logger.info("b", { file_id: "f1" });
+    logger.warn("c");
+    logger.error("d");
+    assert.deepEqual(events, [
+      { level: LogLevel.DEBUG, message: "a", fields: {} },
+      { level: LogLevel.INFO, message: "b", fields: { file_id: "f1" } },
+      { level: LogLevel.WARN, message: "c", fields: {} },
+      { level: LogLevel.ERROR, message: "d", fields: {} },
+    ]);
+  });
+
+  it("builds lazy fields", () => {
+    const { logger, events } = recording_logger();
+    logger.info("file parsed", () => ({ file_id: "f1" }));
+    assert.deepEqual(events[0]?.fields, { file_id: "f1" });
+  });
+
+  it("puts a child's bindings on the child's events only", () => {
+    const { logger, events } = recording_logger();
+    logger.child({ job_id: "j1" }).info("file parsed", { file_id: "f1" });
+    logger.info("worker ready");
+    assert.deepEqual(events.map((event) => event.fields), [
+      { job_id: "j1", file_id: "f1" },
+      {},
+    ]);
   });
 });
