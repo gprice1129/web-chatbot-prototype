@@ -15,9 +15,8 @@ describe("parse_boolean", () => {
   });
 
   it("fails on anything else, quoting what it got", () => {
-    const read = parse_boolean("yes", false);
-    assert.equal(read.ok, false);
-    assert.match(read.ok ? "" : read.error, /expected true or false, got "yes"/);
+    assert.deepEqual(parse_boolean("yes", false),
+      { ok: false, error: 'expected true or false, got "yes"' });
   });
 });
 
@@ -28,20 +27,40 @@ describe("parse_positive_int", () => {
 
   it("fails on unset or blank", () => {
     for (const raw of [undefined, "  "]) {
-      const read = parse_positive_int(raw);
-      assert.equal(read.ok, false, `for ${JSON.stringify(raw)}`);
-      assert.match(read.ok ? "" : read.error, /expected a positive integer/);
+      assert.deepEqual(parse_positive_int(raw),
+        { ok: false, error: "expected a positive integer" },
+        `for ${JSON.stringify(raw)}`);
     }
   });
 
   it("fails on zero, negatives, fractions and text, quoting what it got", () => {
     for (const raw of ["0", "-3", "1.5", "many"]) {
-      const read = parse_positive_int(raw);
-      assert.equal(read.ok, false, `for "${raw}"`);
-      assert.match(
-        read.ok ? "" : read.error,
-        new RegExp(`expected a positive integer, got "${raw}"`),
-        `for "${raw}"`);
+      assert.deepEqual(parse_positive_int(raw),
+        { ok: false, error: `expected a positive integer, got "${raw}"` });
     }
+  });
+});
+
+describe("parse_choice", () => {
+  const sizes = ["small", "large"] as const;
+
+  it("reads unset or blank as the fallback", () => {
+    assert.deepEqual(parse_choice(undefined, sizes, "small"), { ok: true, value: "small" });
+    assert.deepEqual(parse_choice("  ", sizes, "large"), { ok: true, value: "large" });
+  });
+
+  it("reads one of the choices, ignoring surrounding whitespace", () => {
+    assert.deepEqual(parse_choice("large", sizes, "small"), { ok: true, value: "large" });
+    assert.deepEqual(parse_choice(" small ", sizes, "large"), { ok: true, value: "small" });
+  });
+
+  it("fails on any other word, naming the choices and quoting what it got", () => {
+    assert.deepEqual(parse_choice("medium", sizes, "small"),
+      { ok: false, error: 'expected one of small, large, got "medium"' });
+  });
+
+  it("tells a choice from the same word in another case", () => {
+    assert.deepEqual(parse_choice("Large", sizes, "small"),
+      { ok: false, error: 'expected one of small, large, got "Large"' });
   });
 });

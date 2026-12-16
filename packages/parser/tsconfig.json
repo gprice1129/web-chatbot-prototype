@@ -6,9 +6,11 @@
     "outDir": "./build"
   },
   "references": [
+    { "path": "../common" },
     { "path": "../db" },
     { "path": "../file_storage" },
-    { "path": "../job_queue" }
+    { "path": "../job_queue" },
+    { "path": "../logging" }
   ],
   "include": ["src/**/*.ts"]
 }
