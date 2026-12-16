@@ -9,6 +9,7 @@ services:
       AUTH_MODE: ${AUTH_MODE:-real}
       MODEL_MODE: ${MODEL_MODE:-real}
       DEBUG_MODE: ${DEBUG_MODE:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       TRUST_PROXY: ${TRUST_PROXY:-false}
       SSE_HEARTBEAT: "${SSE_HEARTBEAT:-15 seconds}"
       RATE_LIMIT_LOGIN_MAX: ${RATE_LIMIT_LOGIN_MAX:-5}

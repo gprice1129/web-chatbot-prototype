@@ -36,6 +36,7 @@ ARG FILES_BASE_PATH=/var/lib/aim_hi/uploads
 
 COPY package.json package-lock.json .npmrc ./
 COPY packages/common/package.json packages/common/package.json
+COPY packages/logging/package.json packages/logging/package.json
 COPY packages/knowledge_graph/package.json packages/knowledge_graph/package.json
 COPY packages/aim_hi_webserver/package.json packages/aim_hi_webserver/package.json
 COPY packages/aim_hi_chatbot/package.json packages/aim_hi_chatbot/package.json
@@ -43,6 +44,7 @@ COPY packages/job_queue/package.json packages/job_queue/package.json
 COPY packages/db/package.json packages/db/package.json
 COPY packages/file_storage/package.json packages/file_storage/package.json
 COPY --from=build /app/packages/common/build packages/common/build
+COPY --from=build /app/packages/logging/build packages/logging/build
 COPY --from=build /app/packages/knowledge_graph/build packages/knowledge_graph/build
 COPY --from=build /app/packages/aim_hi_webserver/build packages/aim_hi_webserver/build
 COPY --from=build /app/packages/aim_hi_chatbot/build packages/aim_hi_chatbot/build
