@@ -75,6 +75,10 @@ export {
 } from "#common/async.js";
 
 export {
+  distinct_values,
+} from "#common/array.js";
+
+export {
   read_text,
   find_files,
   list_files,

@@ -1,7 +1,7 @@
 export { DocumentDbService };
 
 import assert from "node:assert";
-import type { DocumentAuthor } from "common";
+import { distinct_values, type DocumentAuthor } from "common";
 import type { Executor } from "./transaction.js";
 import type { DocumentHead, DocumentRecord, DocumentVersion } from "./types.js";
 
@@ -162,7 +162,7 @@ class DocumentDbService {
         RETURNING v.file_id`,
       [document_id, user_id, keep]);
     const file_ids = result.rows.map((row) => row.file_id as string);
-    return [...new Set(file_ids)];
+    return distinct_values(file_ids);
   }
 
   async delete_document(document_id: string, user_id: string): Promise<boolean> {

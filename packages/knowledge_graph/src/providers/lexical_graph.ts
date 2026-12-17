@@ -13,6 +13,7 @@ import type {
 import {
   type GraphNode,
 } from "#kg/ontology.js";
+import { distinct_values } from "common";
 
 /*
  * Main Concept
@@ -193,7 +194,7 @@ class LexicalGraph implements KnowledgeGraphSource {
    */
   public search_scored(query: string, filters: SearchFilters): SearchHit[] {
     const limit = Math.max(1, filters.limit);
-    const terms = [...new Set(_tokenize(query))];
+    const terms = distinct_values(_tokenize(query));
     const normalized = _normalize(query);
     const exact_named = new Set(this._names.get(normalized) ?? []);
 

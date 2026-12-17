@@ -12,6 +12,9 @@ import { LocalFileService } from "file_storage";
 import { make_pino_logger } from "logging";
 import { parse_file } from "#lib/parser.js";
 
+// The most warnings one event lists. A file can give a great many.
+const MAX_LOGGED_WARNINGS = 20;
+
 async function main(): Promise<void> {
   const logger = make_pino_logger({ service: "parser", level: resolve_log_level() });
   const db = make_db_services();
@@ -28,11 +31,16 @@ async function main(): Promise<void> {
       try {
         const input = await file_service.read(storage_key);
         const buf = await buffer(input);
-        const text = await parse_file(buf, mime_type);
+        const { text, warnings } = await parse_file(buf, mime_type);
         await file_service.write(Readable.from(Buffer.from(text, "utf-8")),
           parsed_storage_key);
         await db.file_db.update_file_status(file_id, FileStatus.PARSED);
-        job_logger.info("file parsed", { parsed_storage_key });
+        job_logger.info("file parsed", { parsed_storage_key, warnings: warnings.length });
+        if (warnings.length > 0) {
+          job_logger.warn("file parsed with warnings", {
+            distinct_warnings: warnings.slice(0, MAX_LOGGED_WARNINGS),
+          });
+        }
       } catch (err) {
         // Drop any partial parsed blob so a stale file is not treated as
         // success by downstream consumers.
