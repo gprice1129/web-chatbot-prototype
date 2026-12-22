@@ -25,6 +25,12 @@ const MAX_LOGGED_WARNINGS = 20;
 
 // Parse one uploaded file, store its text beside it and record the outcome.
 // A file that cannot be parsed is recorded as failed and reported, not thrown.
+//
+// TODO:[parser] throw a failure this job cannot handle, so the queue retries
+// it: a failed read of the upload, write of the parsed text, or status update.
+// Today each is recorded as a file that cannot be parsed. This needs a dead
+// letter queue first, which pg-boss has: its handler would record the file as
+// failed once the last retry fails. Without one the file would stay queued.
 async function run_parse_job(
     job: ParseJob,
     files: FileService,
