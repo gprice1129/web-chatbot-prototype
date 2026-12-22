@@ -12,6 +12,7 @@ describe("the common package interface", () => {
       "DocumentAuthor",
       "DocumentWriteError",
       "LogLevel",
+      "MimeType",
       "SectionStatus",
       "as_list",
       "default_logger",

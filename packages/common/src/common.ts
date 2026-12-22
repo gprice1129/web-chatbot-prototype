@@ -117,3 +117,7 @@ export type {
   TemplateSection,
   TemplateGuidance,
 } from "#common/document.js";
+
+export {
+  MimeType,
+} from "#common/mime.js";

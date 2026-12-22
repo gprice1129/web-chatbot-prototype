@@ -7,11 +7,7 @@ export type {
 
 import mammoth from "mammoth";
 import pdf_parse from "pdf-parse";
-import { distinct_values } from "common";
-
-// TODO:[common] extract common utilities
-const MIME_PDF = "application/pdf";
-const MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+import { MimeType, distinct_values } from "common";
 
 // What a file held: its text, and each distinct thing the library that read
 // it said it left out or could not handle.
@@ -31,11 +27,11 @@ interface ParsedFile {
 // library cannot read.
 async function parse_file(buffer: Buffer, mime_type: string): Promise<ParsedFile> {
   switch (mime_type) {
-    case MIME_PDF: {
+    case MimeType.PDF: {
       const result = await pdf_parse(buffer);
       return { text: result.text, warnings: [] };
     }
-    case MIME_DOCX: {
+    case MimeType.DOCX: {
       const result = await mammoth.extractRawText({ buffer });
       return { text: result.value, warnings: distinct_values(result.messages.map((m) => m.message)) };
     }

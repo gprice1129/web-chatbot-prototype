@@ -20,7 +20,8 @@
   },
   "scripts": {
     "build": "tsc -b",
-    "start": "node build/main.js"
+    "start": "node build/main.js",
+    "test": "tsc -b && node --test \"test/unit/**/*.test.ts\""
   },
   "imports": {
     "#lib/*": "./build/lib/*"
