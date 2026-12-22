@@ -24,11 +24,9 @@ async function start_worker(logger: Logger): Promise<void> {
   const db = make_db_services();
   const boss = await start_job_queue(logger.child({ component: "job_queue" }));
   const files = new LocalFileService({ base_path: files_base_path });
-  await register_parser(boss, async (jobs) => {
-    for (const job of jobs) {
-      await run_parse_job(job, files, db.file_db, logger);
-    }
-  });
+  const parse_logger = logger.child({ component: "parse_job" });
+  await register_parser(
+    boss, (job) => run_parse_job(job, files, db.file_db, parse_logger), parse_logger);
 
   logger.info("worker ready", { files_base_path });
 

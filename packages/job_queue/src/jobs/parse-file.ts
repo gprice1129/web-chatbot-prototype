@@ -5,10 +5,11 @@ export {
 }
 export type {
   ParseFileJob,
-  ParseFileWorker,
 }
 
 import type PgBoss from "pg-boss";
+import type { Logger } from "common";
+import { reporting_failures, type JobHandler } from "./worker.js";
 
 interface ParseFileJob {
   file_id: string;
@@ -16,14 +17,19 @@ interface ParseFileJob {
   storage_key: string;
 }
 
-type ParseFileWorker = (job: PgBoss.Job<ParseFileJob>[]) => Promise<void>;
-
 async function make_parse_queue(boss: PgBoss): Promise<void> {
   return boss.createQueue(_QUEUE_PARSE_FILE);
 }
 
-async function register_parser(boss: PgBoss, worker: ParseFileWorker): Promise<void> {
-  await boss.work<ParseFileJob>(_QUEUE_PARSE_FILE, worker);
+// Run the handler on each parse job. A job that fails is reported to the
+// logger.
+async function register_parser(
+  boss: PgBoss,
+  handler: JobHandler<ParseFileJob>,
+  logger: Logger,
+): Promise<void> {
+  await boss.work<ParseFileJob>(
+    _QUEUE_PARSE_FILE, reporting_failures(_QUEUE_PARSE_FILE, handler, logger));
 }
 
 async function enqueue_parse_job(boss: PgBoss, job: ParseFileJob): Promise<void> {

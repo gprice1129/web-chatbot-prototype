@@ -7,11 +7,11 @@ export {
 }
 export type {
   SummarizeChatJob,
-  SummarizeChatWorker,
-  SummarizeSweepWorker,
 }
 
 import type PgBoss from "pg-boss";
+import type { Logger } from "common";
+import { reporting_failures, type JobHandler } from "./worker.js";
 
 // Chat summarization. Two queues:
 //   * summarize_chat -- one durable, retriable unit of work per chat. Producers
@@ -24,21 +24,32 @@ interface SummarizeChatJob {
   user_id: string;
 }
 
-type SummarizeChatWorker = (jobs: PgBoss.Job<SummarizeChatJob>[]) => Promise<void>;
-type SummarizeSweepWorker = (jobs: PgBoss.Job<object>[]) => Promise<void>;
-
 async function make_summarize_queues(boss: PgBoss): Promise<void> {
   await boss.createQueue(
     _QUEUE_SUMMARIZE_CHAT, { name: _QUEUE_SUMMARIZE_CHAT, policy: "short" });
   await boss.createQueue(_QUEUE_SUMMARIZE_SWEEP);
 }
 
-async function register_summarizer(boss: PgBoss, worker: SummarizeChatWorker): Promise<void> {
-  await boss.work<SummarizeChatJob>(_QUEUE_SUMMARIZE_CHAT, worker);
+// Run the handler on each chat summary job. A job that fails is reported to
+// the logger.
+async function register_summarizer(
+  boss: PgBoss,
+  handler: JobHandler<SummarizeChatJob>,
+  logger: Logger,
+): Promise<void> {
+  await boss.work<SummarizeChatJob>(
+    _QUEUE_SUMMARIZE_CHAT, reporting_failures(_QUEUE_SUMMARIZE_CHAT, handler, logger));
 }
 
-async function register_summarize_sweep(boss: PgBoss, worker: SummarizeSweepWorker): Promise<void> {
-  await boss.work(_QUEUE_SUMMARIZE_SWEEP, worker);
+// Run the handler on each tick of the sweep. A tick that fails is reported to
+// the logger.
+async function register_summarize_sweep(
+  boss: PgBoss,
+  handler: JobHandler<object>,
+  logger: Logger,
+): Promise<void> {
+  await boss.work<object>(
+    _QUEUE_SUMMARIZE_SWEEP, reporting_failures(_QUEUE_SUMMARIZE_SWEEP, handler, logger));
 }
 
 async function enqueue_summarize_job(boss: PgBoss, job: SummarizeChatJob): Promise<void> {
