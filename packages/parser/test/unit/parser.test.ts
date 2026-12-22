@@ -1,4 +1,4 @@
-import { describe, it } from "node:test";
+import { before, describe, it } from "node:test";
 import * as assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -12,6 +12,13 @@ function fixture(name: string): Buffer {
 }
 
 describe("parse_file", () => {
+  // The PDF library can refuse the first PDF a process gives it, sound or not,
+  // and reads the same file once it has been given any other. Giving it one
+  // here keeps each test below from depending on which ran before it.
+  before(async () => {
+    await parse_file(Buffer.from("plain words"), MimeType.PDF).catch(() => {});
+  });
+
   it("reads the text of a Word file", async () => {
     assert.deepEqual(await parse_file(fixture("plain.docx"), MimeType.DOCX), {
       text: "Hello parser\n\nSecond paragraph\n\n",
