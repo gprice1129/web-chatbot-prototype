@@ -7,6 +7,10 @@ export {
   as_pino_logger,
 } from "#logging/pino-logger.js";
 
+export {
+  report_uncaught_errors,
+} from "#logging/uncaught-errors.js";
+
 export type {
   LogDestination,
   LoggingOptions,

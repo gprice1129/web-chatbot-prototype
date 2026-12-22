@@ -2,13 +2,14 @@ import { resolve_files_base_path, resolve_log_level, type Logger } from "common"
 import { make_db_services } from "db";
 import { start_job_queue, register_parser } from "job_queue";
 import { LocalFileService } from "file_storage";
-import { make_pino_logger } from "logging";
+import { make_pino_logger, report_uncaught_errors } from "logging";
 import { run_parse_job } from "#lib/parse-job.js";
 
 // Run the parse worker. A worker that cannot start is reported and the
 // process ends with a failing status.
 async function main(): Promise<void> {
   const logger = make_pino_logger({ service: "parser", level: resolve_log_level() });
+  report_uncaught_errors(logger);
   try {
     await start_worker(logger);
   } catch (err) {
