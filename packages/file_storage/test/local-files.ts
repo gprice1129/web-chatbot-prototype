@@ -121,6 +121,37 @@ describe("LocalFileService.write, all or nothing", () => {
   });
 });
 
+describe("LocalFileService, keys outside the storage folder", () => {
+  const OUTSIDE = /Storage key is outside the storage folder/;
+
+  it("refuses to write through a key that climbs out of the folder", async () => {
+    await assert.rejects(svc.write(Readable.from(Buffer.from("x")), "../escaped"), OUTSIDE);
+
+    await assert.rejects(fs.promises.stat(path.join(base_path, "..", "escaped")),
+      (err: NodeJS.ErrnoException) => err.code === "ENOENT");
+    assert.deepEqual(await find_files(base_path), []);
+  });
+
+  it("refuses to read or delete through such a key", async () => {
+    await assert.rejects(svc.read("aa/../../escaped"), OUTSIDE);
+    await assert.rejects(svc.delete("aa/../../escaped"), OUTSIDE);
+  });
+
+  it("refuses an absolute key", async () => {
+    await assert.rejects(svc.read(path.join(os.tmpdir(), "elsewhere")), OUTSIDE);
+  });
+
+  it("refuses a key that names the folder itself", async () => {
+    await assert.rejects(svc.write(Readable.from(Buffer.from("x")), "."), OUTSIDE);
+  });
+
+  it("accepts a key whose dots still lead inside the folder", async () => {
+    await svc.write(Readable.from(Buffer.from("kept")), "aa/../bb/..report");
+
+    assert.equal(await read_text("bb/..report"), "kept");
+  });
+});
+
 describe("LocalFileService.read", () => {
   it("streams back the exact bytes that were written", async () => {
     const input = crypto.randomBytes(64 * 1024);

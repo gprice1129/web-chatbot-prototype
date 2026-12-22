@@ -22,6 +22,7 @@ describe("the common package interface", () => {
       "find_files",
       "find_markdown",
       "is_boolean",
+      "is_descendant_path",
       "is_iso_time",
       "is_missing",
       "is_number",

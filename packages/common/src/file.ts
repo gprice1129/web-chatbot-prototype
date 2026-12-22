@@ -2,6 +2,7 @@ export {
   read_text,
   find_files,
   list_files,
+  is_descendant_path,
 }
 export type {
   FindOptions,
@@ -116,6 +117,23 @@ function list_files(tree: FileTree): string[] {
     found.push(...list_files(subtree));
   }
   return found.sort();
+}
+
+/*
+ * Idea: Whether one path lies somewhere below a folder, at any depth.
+ *
+ * (string, string) => boolean
+ * The folder is not below itself. The paths are compared by name alone:
+ * neither need exist, and a link is not followed. A relative path is taken
+ * from the working directory.
+ * Side Effect: reads the working directory, for a relative path
+ * Public
+ */
+function is_descendant_path(candidate: string, folder: string): boolean {
+  const relative = path.relative(folder, candidate);
+  if ("" === relative || ".." === relative) return false;
+  if (relative.startsWith(`..${path.sep}`)) return false;
+  return !path.isAbsolute(relative);
 }
 
 /*

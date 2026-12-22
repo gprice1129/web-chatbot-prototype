@@ -9,6 +9,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { is_descendant_path } from "common";
 import { FileService, WriteResult } from "./file-service.js";
 
 interface LocalFileServiceConfig {
@@ -23,7 +24,7 @@ class LocalFileService implements FileService {
   private _base_path: string;
 
   constructor(cfg: LocalFileServiceConfig) {
-    this._base_path = cfg.base_path;
+    this._base_path = path.resolve(cfg.base_path);
   }
 
   // TODO:[file storage] sweep leftover partial files, at startup or on a
@@ -31,7 +32,7 @@ class LocalFileService implements FileService {
   // write cannot remove its own.
   async write(stream: Readable, storage_key?: string): Promise<WriteResult> {
     storage_key ??= uuid_to_path(crypto.randomUUID());
-    const file_path = this._resolve_path(storage_key);
+    const file_path = this._file_path_of(storage_key);
     const partial_path = partial_path_for(file_path);
     const hash = crypto.createHash("sha256");
     let size_bytes = 0;
@@ -63,7 +64,7 @@ class LocalFileService implements FileService {
   }
 
   async read(storage_key: string): Promise<Readable> {
-    const stream = fs.createReadStream(this._resolve_path(storage_key));
+    const stream = fs.createReadStream(this._file_path_of(storage_key));
     await new Promise<void>((resolve, reject) => {
       stream.once("open", () => resolve());
       stream.once("error", reject);
@@ -73,15 +74,21 @@ class LocalFileService implements FileService {
 
   async delete(storage_key: string): Promise<void> {
     try {
-      await fs.promises.unlink(this._resolve_path(storage_key));
+      await fs.promises.unlink(this._file_path_of(storage_key));
     } catch (err) {
       if (err instanceof Error && "code" in err && err.code === "ENOENT") return;
       throw err;
     }
   }
 
-  private _resolve_path(storage_key: string): string {
-    return path.join(this._base_path, storage_key);
+  // Where a key's file is on disk. Throws on a key that names anything but a
+  // place inside the base folder, so no key can reach a file outside it.
+  private _file_path_of(storage_key: string): string {
+    const file_path = path.resolve(this._base_path, storage_key);
+    if (!is_descendant_path(file_path, this._base_path)) {
+      throw new Error(`Storage key is outside the storage folder: "${storage_key}"`);
+    }
+    return file_path;
   }
 }
 

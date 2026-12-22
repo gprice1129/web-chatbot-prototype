@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 
-import { read_text, find_files, list_files } from "common";
+import { read_text, find_files, list_files, is_descendant_path } from "common";
 
 // Materialize `files` under a fresh temp directory, run the test, clean up.
 async function with_tree(
@@ -106,5 +106,41 @@ describe("list_files", () => {
       subtrees: { m: { dir: "r/m", files: ["r/m/b.md"], subtrees: {} } },
     };
     assert.deepEqual(list_files(tree), ["r/a.md", "r/m/b.md", "r/z.md"]);
+  });
+});
+
+describe("is_descendant_path", () => {
+  const folder = path.resolve("/srv/files");
+
+  it("accepts a path directly in the folder, and one deeper", () => {
+    assert.equal(is_descendant_path(path.join(folder, "report"), folder), true);
+    assert.equal(is_descendant_path(path.join(folder, "aa", "bb", "report"), folder), true);
+  });
+
+  it("refuses the folder itself", () => {
+    assert.equal(is_descendant_path(folder, folder), false);
+    assert.equal(is_descendant_path(path.join(folder, "aa", ".."), folder), false);
+  });
+
+  it("refuses the folder's parent and a sibling", () => {
+    assert.equal(is_descendant_path(path.dirname(folder), folder), false);
+    assert.equal(is_descendant_path(path.join(folder, "..", "other"), folder), false);
+  });
+
+  it("refuses a sibling whose name starts with the folder's name", () => {
+    assert.equal(is_descendant_path(`${folder}-old/report`, folder), false);
+  });
+
+  it("accepts a name that only starts with dots", () => {
+    assert.equal(is_descendant_path(path.join(folder, "..report"), folder), true);
+  });
+
+  it("follows dots that still lead inside the folder", () => {
+    assert.equal(is_descendant_path(path.join(folder, "aa", "..", "report"), folder), true);
+  });
+
+  it("accepts anything below the root folder", () => {
+    const root = path.parse(folder).root;
+    assert.equal(is_descendant_path(path.join(root, "etc"), root), true);
   });
 });

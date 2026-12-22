@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@types/node": "^25.5.0",
+    "common": "*",
     "typescript": "^5.9.3"
   }
 }

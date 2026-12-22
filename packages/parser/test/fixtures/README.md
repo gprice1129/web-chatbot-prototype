@@ -11,5 +11,6 @@ tool, not taken from a real upload.
 | `plain.pdf` | Two pages: `Hello parser`, `Second page`. | Ghostscript 10.07 from PostScript, with `-dCompatibilityLevel=1.4`. |
 | `no_text.pdf` | One page with a drawn line and no text. | The same way. |
 
-`pdf-parse` can refuse the first PDF a process gives it, though the file is
-sound. `parser.test.ts` gives it one before its tests for that reason.
+`pdf-parse` can refuse a sound PDF of under 4096 bytes. Both PDFs here are
+that small, so the tests that read them can fail. They are kept as they are,
+to hold the library that replaces it to reading them.

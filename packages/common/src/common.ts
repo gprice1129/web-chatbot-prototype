@@ -82,6 +82,7 @@ export {
   read_text,
   find_files,
   list_files,
+  is_descendant_path,
 } from "#common/file.js";
 
 export type {
