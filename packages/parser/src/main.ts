@@ -33,6 +33,10 @@ async function start_worker(logger: Logger): Promise<void> {
 
   logger.info("worker ready", { files_base_path });
 
+  // TODO:[parser] guard against a second signal, as the webserver does with
+  // its shutting_down flag. A signal that arrives during shutdown runs this
+  // again and closes the database a second time, which throws and is reported
+  // as a failed shutdown.
   for (const sig of ["SIGINT", "SIGTERM"] as const) {
     process.on(sig, async () => {
       logger.info("shutting down", { signal: sig });
