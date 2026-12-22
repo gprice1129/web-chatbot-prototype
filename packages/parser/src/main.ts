@@ -34,8 +34,13 @@ async function start_worker(logger: Logger): Promise<void> {
   for (const sig of ["SIGINT", "SIGTERM"] as const) {
     process.on(sig, async () => {
       logger.info("shutting down", { signal: sig });
-      await boss.stop();
-      await db.close();
+      try {
+        await boss.stop();
+        await db.close();
+      } catch (err) {
+        logger.error("shutdown failed", { err });
+        process.exit(1);
+      }
       process.exit(0);
     });
   }
