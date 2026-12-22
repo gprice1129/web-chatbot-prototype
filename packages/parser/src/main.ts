@@ -1,5 +1,5 @@
 import { resolve_files_base_path, resolve_log_level, type Logger } from "common";
-import { make_db_services } from "db";
+import { make_db_services, make_pool } from "db";
 import { start_job_queue, register_parser } from "job_queue";
 import { LocalFileService } from "file_storage";
 import { make_pino_logger, report_uncaught_errors } from "logging";
@@ -22,7 +22,9 @@ async function main(): Promise<void> {
 // over until the process is told to stop.
 async function start_worker(logger: Logger): Promise<void> {
   const files_base_path = resolve_files_base_path();
-  const db = make_db_services();
+  const db_logger = logger.child({ component: "database" });
+  const db = make_db_services(make_pool(
+    (err) => db_logger.warn("database connection lost", { err })));
   const boss = await start_job_queue(logger.child({ component: "job_queue" }));
   const files = new LocalFileService({ base_path: files_base_path });
   const parse_logger = logger.child({ component: "file_parser" });

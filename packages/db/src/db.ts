@@ -14,7 +14,6 @@ export { MemoryDbService } from "./memory.js";
 export { DocumentDbService } from "./documents.js";
 
 import * as pg from "pg";
-import { make_pool } from "./pool.js";
 import { with_transaction } from "./transaction.js";
 import type { Executor } from "./transaction.js";
 import { UserDbService } from "./users.js";
@@ -61,7 +60,7 @@ function make_service_set(exec: Executor): DbServiceSet {
 }
 
 // All services share the one pool
-function make_db_services(pool: pg.Pool = make_pool()): DbServices {
+function make_db_services(pool: pg.Pool): DbServices {
   return {
     ...make_service_set(pool),
     transaction: (fn) => with_transaction(pool, (tx) => fn(make_service_set(tx))),
