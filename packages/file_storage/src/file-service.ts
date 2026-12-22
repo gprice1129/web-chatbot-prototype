@@ -19,7 +19,8 @@ interface FileService {
   // Stream the bytes to the backend and return the resulting metadata. If
   // `storage_key` is omitted a fresh one is allocated; if supplied, the bytes
   // are written at that key (overwriting any existing blob there).
-  // Cleans up the partial blob on any failure.
+  // All or nothing: the bytes appear at the key only once every one is
+  // stored. A write that fails leaves the key as it was before.
   write(stream: Readable, storage_key?: string): Promise<WriteResult>;
 
   // Open a read stream for an existing storage_key. Awaits the stream's

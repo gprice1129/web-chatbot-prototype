@@ -15,6 +15,9 @@ interface LocalFileServiceConfig {
   base_path: string;
 }
 
+// What ends the name of a file that is still being written.
+const PARTIAL_SUFFIX = ".partial";
+
 class LocalFileService implements FileService {
   readonly backend = "local";
   private _base_path: string;
@@ -23,9 +26,13 @@ class LocalFileService implements FileService {
     this._base_path = cfg.base_path;
   }
 
+  // TODO:[file storage] sweep leftover partial files, at startup or on a
+  // schedule. One is left when the process dies mid-write, or when a failed
+  // write cannot remove its own.
   async write(stream: Readable, storage_key?: string): Promise<WriteResult> {
     storage_key ??= uuid_to_path(crypto.randomUUID());
     const file_path = this._resolve_path(storage_key);
+    const partial_path = partial_path_for(file_path);
     const hash = crypto.createHash("sha256");
     let size_bytes = 0;
     try {
@@ -39,12 +46,13 @@ class LocalFileService implements FileService {
             yield chunk;
           }
         },
-        fs.createWriteStream(file_path),
+        fs.createWriteStream(partial_path),
       );
+      await fs.promises.rename(partial_path, file_path);
     } catch (err) {
       // Best-effort cleanup; surface the original failure to the caller so
       // they can decide how to map it (HTTP code, retry, etc.).
-      await fs.promises.unlink(file_path).catch(() => {});
+      await fs.promises.unlink(partial_path).catch(() => {});
       throw err;
     }
     return {
@@ -75,6 +83,13 @@ class LocalFileService implements FileService {
   private _resolve_path(storage_key: string): string {
     return path.join(this._base_path, storage_key);
   }
+}
+
+// Where a file is written until it is whole. It sits beside the file, so
+// moving it into place is one step, and its name is its own, so two writes to
+// one key never share it. The suffix marks it as safe to remove.
+function partial_path_for(file_path: string): string {
+  return `${file_path}.${crypto.randomUUID()}${PARTIAL_SUFFIX}`;
 }
 
 // Shard a UUID across `depth` directories of `chars` hex chars each, so a

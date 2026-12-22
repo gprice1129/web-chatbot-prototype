@@ -8,6 +8,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { Readable } from "node:stream";
+import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import * as assert from "node:assert/strict";
 import { LocalFileService } from "file_storage";
@@ -73,6 +74,50 @@ describe("LocalFileService.write", () => {
     const leaked = await find_files(base_path);
     assert.deepEqual(leaked, [],
       `partial blob not cleaned up; leaked: ${JSON.stringify(leaked)}`);
+  });
+});
+
+describe("LocalFileService.write, all or nothing", () => {
+  const KEY = "aa/bb/report";
+
+  it("shows nothing at the key until every byte is stored", async () => {
+    const source = new Readable({ read() {} });
+    const writing = svc.write(source, KEY);
+    source.push(Buffer.from("first half, "));
+    await until_some_file_exists(base_path);
+
+    await assert.rejects(svc.read(KEY),
+      (err: NodeJS.ErrnoException) => err.code === "ENOENT");
+
+    source.push(Buffer.from("second half"));
+    source.push(null);
+    await writing;
+    assert.equal(await read_text(KEY), "first half, second half");
+    assert.deepEqual(await find_files(base_path), [KEY]);
+  });
+
+  it("replaces the bytes at a key it is given again", async () => {
+    await svc.write(Readable.from(Buffer.from("old")), KEY);
+
+    await svc.write(Readable.from(Buffer.from("new")), KEY);
+
+    assert.equal(await read_text(KEY), "new");
+    assert.deepEqual(await find_files(base_path), [KEY]);
+  });
+
+  it("keeps the earlier bytes at a key when a write over it fails", async () => {
+    await svc.write(Readable.from(Buffer.from("old")), KEY);
+    const failing = new Readable({
+      read() {
+        this.push(Buffer.from("partial"));
+        this.destroy(new Error("boom"));
+      },
+    });
+
+    await assert.rejects(svc.write(failing, KEY), /boom/);
+
+    assert.equal(await read_text(KEY), "old");
+    assert.deepEqual(await find_files(base_path), [KEY]);
   });
 });
 
@@ -152,6 +197,22 @@ async function assert_valid_storage_key(storage_key: string): Promise<void> {
   // on disk, otherwise read/delete handed the key would fail.
   const stat = await fs.promises.stat(path.join(base_path, storage_key));
   assert.ok(stat.isFile(), `storage_key ${storage_key} does not resolve to a regular file`);
+}
+
+// The text stored at a key.
+async function read_text(storage_key: string): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of await svc.read(storage_key)) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks).toString("utf-8");
+}
+
+// Wait until a write in progress has put a file on disk.
+async function until_some_file_exists(dir: string): Promise<void> {
+  for (let tries = 0; tries < 200; tries++) {
+    if ((await find_files(dir)).length > 0) return;
+    await sleep(5);
+  }
+  assert.fail("no file appeared while the write was in progress");
 }
 
 // Walk the temp dir and return every regular file it contains, relative to
