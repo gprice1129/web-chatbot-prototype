@@ -59,6 +59,7 @@ export {
 
 export type {
   Logger,
+  LogFields,
   LazyLogFields,
   LoggedEvent,
 } from "#common/log.js";
