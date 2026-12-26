@@ -8,7 +8,7 @@ export type {
 
 import { Readable } from "node:stream";
 import { buffer } from "node:stream/consumers";
-import type { Logger } from "common";
+import { stopwatch, type Logger } from "common";
 import { FileStatus, type FileDbService } from "db";
 import type { FileService } from "file_storage";
 import type { PgBoss, ParseFileJob } from "job_queue";
@@ -39,7 +39,7 @@ async function run_parse_job(
   const { file_id, mime_type, storage_key } = job.data;
   const job_logger = logger.child({ job_id: job.id, file_id });
   const parsed_storage_key = `${storage_key}_parsed.txt`;
-  const started = performance.now();
+  const elapsed_ms = stopwatch();
   job_logger.info("parsing file", { mime_type });
   try {
     const input = await buffer(await files.read(storage_key));
@@ -51,7 +51,7 @@ async function run_parse_job(
       bytes: input.length,
       characters: text.trim().length,
       warnings: warnings.length,
-      duration_ms: Math.round(performance.now() - started),
+      duration_ms: elapsed_ms(),
     });
     _report_warnings(warnings, job_logger);
   } catch (err) {
