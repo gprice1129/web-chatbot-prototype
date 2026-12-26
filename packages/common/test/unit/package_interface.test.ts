@@ -53,6 +53,7 @@ describe("the common package interface", () => {
       "resolve_postgres_connection",
       "sections_written",
       "separate_frontmatter",
+      "stopwatch",
       "unless_aborted",
       "write_section",
     ]);

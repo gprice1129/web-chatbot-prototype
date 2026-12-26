@@ -1,5 +1,6 @@
 export {
   iso_now,
+  stopwatch,
   is_iso_time,
   parse_iso_date,
   parse_duration_ms,
@@ -28,6 +29,21 @@ const _UNIT_MS: Record<string, number> = {
  */
 function iso_now(): string {
   return new Date().toISOString();
+}
+
+/*
+ * Idea: A stopwatch, started as it is made.
+ *
+ * () => (() => number)
+ * The returned function gives the whole milliseconds since the stopwatch was
+ * made, each time it is asked. It reads a clock that only moves forward, so a
+ * change to the system's time does not disturb it.
+ * Side Effect: reads the clock
+ * Public
+ */
+function stopwatch(): () => number {
+  const started = performance.now();
+  return () => Math.round(performance.now() - started);
 }
 
 /*

@@ -66,6 +66,7 @@ export type {
 
 export {
   iso_now,
+  stopwatch,
   is_iso_time,
   parse_iso_date,
   parse_duration_ms,

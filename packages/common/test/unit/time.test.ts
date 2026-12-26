@@ -1,7 +1,35 @@
 import { describe, it } from "node:test";
 import * as assert from "node:assert/strict";
 
-import { iso_now, is_iso_time, parse_iso_date, parse_duration_ms } from "common";
+import { setTimeout as sleep } from "node:timers/promises";
+
+import { iso_now, is_iso_time, parse_iso_date, parse_duration_ms, stopwatch } from "common";
+
+describe("stopwatch", () => {
+  it("gives whole milliseconds, from zero or just after", () => {
+    const elapsed_ms = stopwatch();
+    const first = elapsed_ms();
+    assert.ok(Number.isInteger(first));
+    assert.ok(first >= 0 && first < 1000, String(first));
+  });
+
+  it("gives the time since it was made, each time it is asked", async () => {
+    const elapsed_ms = stopwatch();
+    await sleep(40);
+    const first = elapsed_ms();
+    await sleep(40);
+    const second = elapsed_ms();
+    assert.ok(first >= 30, String(first));
+    assert.ok(second >= first + 30, `${first} then ${second}`);
+  });
+
+  it("keeps its own start, apart from any other stopwatch", async () => {
+    const earlier = stopwatch();
+    await sleep(40);
+    const later = stopwatch();
+    assert.ok(earlier() >= later() + 30, `${earlier()} against ${later()}`);
+  });
+});
 
 describe("is_iso_time", () => {
   it("accepts a time as iso_now writes one", () => {
