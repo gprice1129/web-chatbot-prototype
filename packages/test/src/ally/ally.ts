@@ -25,7 +25,8 @@
 // memory. Because memory is rebuilt from the chat's stored messages, each turn
 // is a fresh login yet still sees the earlier turns. Confirm the persisted
 // transcript with `npm run chat-messages-get -- <chat-id>`; with
-// DEBUG_MODE=true the server's log shows which nodes each turn opened.
+// DEBUG_MODE=true and LOG_LEVEL=debug the server's log shows which nodes each
+// turn opened.
 
 // Match `curl -k` for the local self-signed cert. Set before any fetch so
 // undici picks it up when the global dispatcher is created.

@@ -63,7 +63,7 @@ unsets a value the profile set. The sections are:
 | --- | --- |
 | `anthropic` | the API endpoint the chatbot targets (the key itself is a secret) |
 | `postgres` | the superuser, app role and database names (passwords are secrets) |
-| `app` | `auth_mode` and `model_mode`, each `real` or `mock`: mock auth seeds `testuser` and accepts any password; the mock model gives canned replies. `debug_mode` adds a `debug` trace (model rounds, tool calls, tokens) to Ally replies. `log_level` is the least important level logged: `debug`, `info`, `warn` or `error`. Also the upload path and proxy trust |
+| `app` | `auth_mode` and `model_mode`, each `real` or `mock`: mock auth seeds `testuser` and accepts any password; the mock model gives canned replies. `debug_mode` adds a `debug` trace (model rounds, tool calls, tokens) to Ally replies, and logs it at `debug`. `log_level` is the least important level logged: `debug`, `info`, `warn` or `error`. Also the upload path and proxy trust |
 | `nginx`, `frontend` | the public hostname, and the frontend's base and API paths |
 | `secrets_dir` | where compose reads the secret files (see below) |
 | `sources` | `knowledge`, `prompts` and `templates`: the host directories the app reads the knowledge base, the bots' prompts and the document templates from on startup, normally the three directories of the `packages/static` submodule |
@@ -133,7 +133,9 @@ Because the app sits behind nginx, `req.ip` is the proxy's address unless
 app topology above, set `TRUST_PROXY=2` so the login limit keys on the real
 client IP. Add another hop (e.g. `3`) for each additional trusted proxy/CDN in
 front. Only enable this when the edge proxies are trusted, since it makes the
-app honor the `X-Forwarded-For` header.
+app honor the `X-Forwarded-For` header. The same address is logged as
+`ip_address` when a login is rejected, a rate limit is exceeded, or a session
+cookie has an invalid signature.
 
 ### 5. Login input limits
 

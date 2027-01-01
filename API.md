@@ -75,7 +75,7 @@ Pass the `session` cookie on all subsequent requests via the `Cookie` header:
 Cookie: session=<token>
 ```
 
-> **Test environment:** With `APP_ENV=test`, the server seeds a `testuser` account
+> **Test environment:** With `AUTH_MODE=mock`, the server seeds a `testuser` account
 > and ignores the password value.
 
 ---
@@ -96,7 +96,7 @@ Revoke the current session and clear the `session` cookie.
 
 | Status | Description |
 |--------|-------------|
-| 401 | No valid session cookie was presented |
+| 401 | No session cookie, an invalid one, or one whose session has already ended |
 | 500 | Internal error while revoking the session |
 
 ---
@@ -770,7 +770,7 @@ Conversational memory is rebuilt from the chat's stored messages on each call,
 so subsequent turns see earlier ones even across separate requests. The
 `tool_rounds` are also stored on the assistant message's `metadata` when non-empty.
 
-When `APP_DEBUG` (or the server's debug mode) is on, the JSON body also includes
+When `DEBUG_MODE` is `true`, the JSON body also includes
 `debug` with the full model trace (`rounds`, `tool_calls` with result previews,
 and `usage`).
 
@@ -939,8 +939,8 @@ exports a reusable async function and includes a CLI driver.
 | `login-rate-limit` | Login rate-limit behavior | `npm run login-rate-limit -- [base-url] [--check-reset]` |
 | `login-limits` | Login input/body limits | `npm run login-limits -- [base-url]` |
 
-All test scripts default to `http://localhost:8080` and expect `APP_ENV=test` on the
-server. Override credentials with the `TEST_USERNAME` and `TEST_PASSWORD`
+All test scripts default to `http://localhost:8080` and expect `AUTH_MODE=mock` on
+the server. Override credentials with the `TEST_USERNAME` and `TEST_PASSWORD`
 environment variables (defaults: `testuser` / `irrelevant`).
 
 The `--cases` mode of `file-upload` posts a fixed matrix of synthetic uploads and
@@ -955,9 +955,11 @@ checksum on a second run and still answers `200`.
 
 | Variable | Description |
 |----------|-------------|
-| `APP_ENV` | Set to `test` to seed test data and enable the test auth service |
+| `AUTH_MODE` | `real` or `mock` (default `real`). `mock` seeds `testuser` and accepts any password for it. Any other value stops startup |
+| `MODEL_MODE` | `real` or `mock` (default `real`). `mock` answers every model call with a canned reply. Any other value stops startup |
 | `COOKIE_KEY` / `COOKIE_KEY_FILE` | Secret for signing session cookies |
 | `FILES_BASE_PATH` | Local-disk path used by the file storage backend |
+| `DEBUG_MODE` | `true` or `false` (default `false`). `true` adds the model trace to Ally replies, and logs it at `debug`. Any other value stops startup |
 | `LOG_LEVEL` | Least important level logged: `debug`, `info`, `warn` or `error` (default `info`). Any other value stops startup. One setting, read by the web server and the parser worker |
 | `ANTHROPIC_BASE_URL` | Base URL the chatbot targets for LLM calls |
 | `ANTHROPIC_BASE_URL_API_KEY` / `ANTHROPIC_BASE_URL_API_KEY_FILE` | Credential for `ANTHROPIC_BASE_URL` |
@@ -988,4 +990,4 @@ the environment. The prefixes are `MODEL_ALLY` (Ally), `MODEL_GRANT_REVIEW`
 An unset or blank variable keeps the model profile's default; `none` explicitly
 unsets the parameter so it is omitted from API requests. Invalid values — and
 combinations the model rejects — fail startup with a descriptive error. These
-variables are ignored when `APP_ENV=test`, which substitutes a mock model.
+variables are ignored when `MODEL_MODE=mock`, which substitutes a mock model.
